@@ -1,3 +1,4 @@
+import { supportsMatureBark } from './mature-bark.js'
 import { supportsSpray } from './broadleaf-sprays.js'
 import { branchSketch } from './branch-sketch.js'
 import { shaderGraph } from './shader/schema.js'
@@ -2386,6 +2387,7 @@ export function rules(input = {}) {
     input.openGrown === true
   )
     result.openGrown = true
+  if (input.matureBark === true && supportsMatureBark(result)) result.matureBark = true
   if (input.sprayLOD === true && supportsSpray(result)) result.sprayLOD = true
   if (result.species === 'Weeping Willow' && input.shootLOD === true) result.shootLOD = true
   if (input.shader != null && input.shader !== false) result.shader = shaderGraph(input.shader)

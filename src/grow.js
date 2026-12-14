@@ -33,6 +33,7 @@ import * as T from 'three'
 import { montereyBranch } from './monterey.js'
 import { fitJunction, junction } from './junction.js'
 import { noiseSource } from './noise.js'
+import { nativeBark } from './mature-bark.js'
 import { barkField, barkSettings } from './bark.js'
 import { supportsSurfaceRoots, surfaceRoots } from './surface-roots.js'
 import { branchScars } from './branch-scars.js'
@@ -221,6 +222,7 @@ function growBase(recipe) {
   const bands = p.barkType === 'paper' || p.barkType === 'ringed'
   const surfaceNoise = noiseSource(p.seed + 13)
   const surfaceRecipe = barkSettings(p)
+  const mature = p.matureBark && nativeBark(p)
   const nativeSkin = evergreenPresets[surfaceRecipe.species]?.barkType === p.barkType
   const relief =
     coarse.has(p.barkType) || nativeSkin
@@ -402,7 +404,7 @@ function growBase(recipe) {
       p.barkType === 'ringed'
         ? 2.8 * p.barkScale
         : min(1.14 * p.barkScale, max(0.15, circumference * 1.6))
-    if (!level) parent = { path: points, axisPoints, sides, wood, loops }
+    if (!level) parent = { path: points, axisPoints, sides, wood, loops, mature }
     const attachment = level === 1 && !palm && attachments.get(origin)
     const join = attachment && junction(parent, attachment, points, radius)
     if (join && !forkFocus) forkFocus = join.focus
@@ -529,9 +531,17 @@ function growBase(recipe) {
         let stain = 0
         if (!level) {
           // Drift the grain over successive tiles without opening the UV seam.
-          const drift = surfaceNoise.noise(s / sides, t, 5, 11) - 0.5
-          u += 0.12 * drift + 0.14 * sin(9 * t + phase)
-          v += (bands ? 0.055 : 0.78) * (0.16 * drift + 0.073 * cos(3 * a + 4 * t))
+          if (mature) {
+            // Drive the warp by arc length. Bound its angular derivative
+            // even where a sapling has just one repeat around its trunk.
+            const grain = surfaceNoise.noise(s / sides, v * 0.15, 5, 11) - 0.5
+            u += 0.046 * grain + 0.061 * sin(1.63 * v + phase) + 0.009 * sin(3 * a + phase + v)
+            v += 0.037 * sin(2 * a + 1.6 * v) + 0.09 * cos(v * 1.6 + phase)
+          } else {
+            const drift = surfaceNoise.noise(s / sides, t, 5, 11) - 0.5
+            u += 0.12 * drift + 0.14 * sin(9 * t + phase)
+            v += (bands ? 0.055 : 0.78) * (0.16 * drift + 0.073 * cos(3 * a + 4 * t))
+          }
           if (relief) {
             const sample = relief(u, v)
             reliefOffset =

@@ -119,6 +119,7 @@ export class ThreeJSTreeGen extends T.Group {
           ...(sprayAtlas(spec) ? ['arrangement'] : []),
           ...leafMapKeys,
           ...barkMapKeys,
+          'matureBark',
           'seed',
           ...(conditionMaterial(effective) !== effective || conditionMaterial(p) !== p ? ['habit'] : []),
           'species',

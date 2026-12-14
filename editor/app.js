@@ -45,6 +45,7 @@ import {
 import { projectsPanel } from './recovery.js'
 import { epiphytePanel, epiphytesFromURL } from './epiphytes.js'
 import { sprayAtlas, supportsSpray } from '../src/broadleaf-sprays.js'
+import { nativeBark, supportsMatureBark } from '../src/mature-bark.js'
 import { supportsOpenCrown } from '../src/open-grown.js'
 import { shootAtlas } from '../src/shoot-atlas.js'
 import { deadStubPanel, deadStubsFromURL, supportsDeadStubs } from './dead-stubs.js'
@@ -1688,6 +1689,14 @@ function inspector() {
         'Group leaves on each willow stem at game and mobile detail',
         'Select a native willow without pollarding, branch sketches, custom organs or epiphytes',
       )
+    if (supportsMatureBark(recipe))
+      crownToggle(
+        'matureBark',
+        'Mature bark',
+        nativeBark(recipe),
+        'Vary grain, fissures and exposed ridges along the stem',
+        'Select this species’ native bark and texture family',
+      )
     if (supportsSpray(recipe))
       crownToggle(
         'sprayLOD',
@@ -2306,6 +2315,7 @@ recipe = rules({
   growth: growthFromURL(params),
   epiphytes: epiphytesFromURL(params),
   deadStubs: deadStubsFromURL(params),
+  matureBark: params.get('matureBark') === '1',
   sprayLOD: params.get('sprayLOD') === '1',
   openGrown: params.get('openGrown') === '1',
   shootLOD: params.get('shootLOD') === '1',
@@ -2568,6 +2578,7 @@ connectStudio({
             patch[key] === false &&
             ['English Oak', 'Weeping Willow'].includes(recipe.species)
           ) &&
+          !(key === 'matureBark' && patch[key] === false && supportsMatureBark(recipe)) &&
           !(key === 'sprayLOD' && patch[key] === false && supportsSpray(recipe)) &&
           !(key === 'shootLOD' && patch[key] === false && recipe.species === 'Weeping Willow') &&
           String(next[key]).toLowerCase() !== String(patch[key]).toLowerCase()

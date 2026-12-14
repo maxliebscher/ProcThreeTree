@@ -110,7 +110,8 @@ export function fitJunction(
     const end = start + rows * (sides + 1) + s
     const tip = new V().fromArray(wood.pos, 3 * end)
     const offset = tip.clone().sub(points[k])
-    const base = surface(parent, ...footprint(offset))
+    const ring = footprint(offset)
+    const base = surface(parent, ...ring)
     const normal = new V().fromArray(wood.nor, 3 * end)
     const tint = new V().fromArray(wood.tint, 3 * end)
     // Leave the root just under the bark, then bend from the trunk tangent
@@ -143,8 +144,15 @@ export function fitJunction(
       wood.uv[id * 2] = wood.uv[end * 2]
       wood.uv[id * 2 + 1] = wood.uv[end * 2 + 1] - (f * len) / tileHeight
       // Project the first part of the strip into the parent grain.
-      const uv = project(point, base.pos)
-      joints.push(id, uv.u, uv.v, 1 - MathUtils.smoothstep(t, 0.06, 0.55))
+      // The first ring has exact parent coordinates. Finer fissures
+      // expose stretch on broad collars if projected all the way up the lip.
+      const uv = parent.mature && !j ? surface(parent, ...ring, true) : project(point, base.pos)
+      joints.push(
+        id,
+        uv.u,
+        uv.v,
+        parent.mature ? (j === 0 ? 1 : 0) : 1 - MathUtils.smoothstep(t, 0.06, 0.55),
+      )
     }
   }
 }

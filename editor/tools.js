@@ -1,3 +1,4 @@
+import { supportsMatureBark } from '../src/mature-bark.js'
 import { supportsSpray } from '../src/broadleaf-sprays.js'
 import { shaderTools } from './shader/tools.js'
 import { compareStudy, studyReference } from '../src/studies/index.js'
@@ -47,6 +48,10 @@ const editable = {
   bark: color,
   underside: color,
   variant: { type: 'string', maxLength: 40 },
+  matureBark: {
+    type: 'boolean',
+    description: 'Interlocking furrows for the native bark of oak, willow and chestnut.',
+  },
   sprayLOD: {
     type: 'boolean',
     description: 'Group leaves by twig on supported broadleaves at game and mobile detail.',
@@ -71,15 +76,17 @@ function controls({ model }) {
   return fields(
     Object.fromEntries(
       Object.entries(editable).filter(([key]) =>
-        key === 'sprayLOD'
-          ? supportsSpray(model)
-          : key === 'openGrown'
-            ? ['English Oak', 'Weeping Willow'].includes(model.species)
-            : key === 'shootLOD'
-              ? model.species === 'Weeping Willow'
-              : key === 'deadStubs'
-                ? supportsDeadStubs(model)
-                : Object.hasOwn(model, key) || key === 'variant',
+        key === 'matureBark'
+          ? supportsMatureBark(model)
+          : key === 'sprayLOD'
+            ? supportsSpray(model)
+            : key === 'openGrown'
+              ? ['English Oak', 'Weeping Willow'].includes(model.species)
+              : key === 'shootLOD'
+                ? model.species === 'Weeping Willow'
+                : key === 'deadStubs'
+                  ? supportsDeadStubs(model)
+                  : Object.hasOwn(model, key) || key === 'variant',
       ),
     ),
     (schema, key) => {

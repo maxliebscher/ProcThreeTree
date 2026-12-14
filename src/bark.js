@@ -1,3 +1,4 @@
+import { matureField, nativeBark } from './mature-bark.js'
 import { evergreenBark } from './plants/evergreen-bark.js'
 import { gumSkin, shedBark } from './plants/gum-bark.js'
 import { structure } from './bark-patterns.js'
@@ -41,6 +42,7 @@ export function barkField(type, { noise, cells }, scars, settings = {}) {
   const scale = settings.grooveScale ?? 1,
     depth = settings.grooveDepth ?? 1
   const period = (n) => max(2, Math.round(n / scale))
+  const mature = matureField(settings, noise, cells)
   const special =
     shedBark(gumSkin(type, settings.species), { noise }, settings) ??
     evergreenBark(type, settings, { noise, cells })
@@ -85,7 +87,7 @@ export function barkField(type, { noise, cells }, scars, settings = {}) {
         }
       }
     }
-    const edge = fissured ? cells(x, y, period(plate ? 10 : 19), period(plate ? 8 : 4)) : 1
+    const edge = fissured && !mature ? cells(x, y, period(plate ? 10 : 19), period(plate ? 8 : 4)) : 1
     const groove = 1 - smooth(edge * (plate ? 5.2 : 3.3) + 0.32 * chip)
     const face = noise(x, y, period(plate ? 11 : 24), period(plate ? 12 : 5))
     sample.x = x
@@ -104,7 +106,8 @@ export function barkField(type, { noise, cells }, scars, settings = {}) {
     sample.scar = 0.41 * rim - 0.39 * wound - 0.32 * core
     sample.relief =
       depth * (fissured ? 0.52 * (face - 0.5) + 0.26 * chip - 0.62 * groove : 0) + sample.scar
-    if (!fissured) sculpt(sample, u, v)
+    if (mature) mature(sample, u, v)
+    else if (!fissured) sculpt(sample, u, v)
     return sample
   }
 }
@@ -112,6 +115,7 @@ export function barkField(type, { noise, cells }, scars, settings = {}) {
 export function paintBark(p, field, tint, { albedo, orm, height, n }) {
   p = barkSettings(p)
   const { noise, cells } = field
+  const mature = p.matureBark && nativeBark(p)
   const type = p.barkType
   const plate = type === 'plate'
   const sample = barkField(type, field, p.scars, p)
@@ -169,7 +173,29 @@ export function paintBark(p, field, tint, { albedo, orm, height, n }) {
         cavity = 0,
         layerTint,
         ash = 0
-      if (stain === undefined && (type === 'furrowed' || plate)) {
+      if (mature) {
+        const lid =
+          (1 - smooth(abs(edge - 0.245 + 0.058 * fibre) * 8.1)) *
+          smooth(0.43 + 0.83 * chip + 0.52 * streak)
+        const crack =
+          (1 - smooth(abs(thread + 0.33 * fibre + 0.17 * grit) * 14)) *
+          smooth(0.58 + 1.6 * chip + 0.55 * streak)
+        const flakeEdge = smooth((flake + 0.56 * pore - 0.32) * 9) * smooth(0.45 + grain - 1.6 * groove)
+        h =
+          0.645 +
+          relief -
+          socket +
+          0.112 * fibre +
+          0.089 * thread +
+          0.061 * flake +
+          0.084 * lid -
+          0.08 * crack
+        cavity = clamp(0.72 * groove + 0.22 * crack + 0.12 * underLayer)
+        exposed = clamp(0.55 * underLayer + 0.47 * groove + 0.24 * chip + 0.46 * flakeEdge)
+        ash = smooth(0.35 + 0.88 * mottling + 1.34 * streak + 0.57 * drift + 0.45 * flake) * (1 - cavity)
+        value =
+          1.015 + stain + 0.14 * lid + 0.216 * streak + 0.123 * chip + 0.17 * thread + 0.11 * flakeEdge
+      } else if (stain === undefined && (type === 'furrowed' || plate)) {
         // Split the raised strips into smaller scales. Thin undercuts are
         // narrower than the troughs around them and break up along the grain.
         const small = cells(x + 0.004 * flake, y + 0.008 * fibre, plate ? 27 : 44, plate ? 19 : 11)
@@ -331,7 +357,7 @@ export function paintBark(p, field, tint, { albedo, orm, height, n }) {
           : type === 'fine'
             ? 0.6
             : 1
-      const weathered = mask * (0.48 + 0.54 * worn) * (1 - 0.55 * cavity)
+      const weathered = (mature ? 0.78 : 1) * mask * (0.48 + 0.54 * worn) * (1 - 0.55 * cavity)
       h += (0.26 * splinters + 0.11 * scuff) * weathered + 0.09 * rings
       value += (splinters + 0.13 * scuff) * weathered + 0.13 * rings + 0.17 * collar - 0.21 * core
       cavity = clamp(cavity + 0.42 * wound + 0.34 * core + 0.18 * pit * mask)
@@ -360,7 +386,7 @@ export function paintBark(p, field, tint, { albedo, orm, height, n }) {
       const faded =
         weather * smooth(0.56 + 1.4 * drift + 0.85 * mottling + 0.66 * thread - 0.61 * cavity)
       const tone = (value + texture + 0.21 * ash + 0.17 * faded) * (1 - cavity * 0.58)
-      const warmth = 0.19 * exposed - 0.115 * ash - 0.21 * faded
+      const warmth = 0.19 * exposed - (mature ? 0.075 : 0.115) * ash - (mature ? 0.112 : 0.21) * faded
       const index = i * 4
       for (let c = 0; c < 3; c++) {
         const base = tint[c] * (1 + (1 - c) * warmth) * (layerTint ? layerTint[c] : 1)

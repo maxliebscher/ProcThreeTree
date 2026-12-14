@@ -97,6 +97,7 @@ function sourceKey(part, recipe) {
       ? '|mounts' + (part === 'geometry' ? JSON.stringify(recipe.epiphytes) : '')
       : '') +
     (recipe.openGrown && part === 'geometry' ? '|open' : '') +
+    (recipe.matureBark && part !== 'leaf' ? '|oldwood' : '') +
     (recipe.sprayLOD && part !== 'bark'
       ? '|sprays:' + sprayAtlas(recipe) + (part === 'leaf' ? recipe.bark + recipe.arrangement : '')
       : '') +
