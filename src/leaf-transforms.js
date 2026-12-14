@@ -53,6 +53,19 @@ export function toppleLeaves(rows, place, angle) {
   }
 }
 
+// Measure a run of leaves without unpacking the public transforms.
+// The renderer works in metres, so a change of species or leaf size
+// propagates to both the cluster width and its overhanging tip.
+export function sprayExtent(source, first, count) {
+  let area = 0,
+    length = 0
+  for (let i = first * stride; i < (first + count) * stride; i += stride) {
+    area += source[i + 8] * source[i + 9]
+    length += source[i + 9]
+  }
+  return { side: Math.sqrt(area), blade: length / count }
+}
+
 // Called in the same pass that emits the reduced vertex grids. IDs are
 // copied verbatim even when earlier leaves disappear from the draw list.
 export function reducedLeafWriter(source, geometry, count) {

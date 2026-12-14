@@ -44,6 +44,7 @@ import {
 } from './projects.js'
 import { projectsPanel } from './recovery.js'
 import { epiphytePanel, epiphytesFromURL } from './epiphytes.js'
+import { sprayAtlas, supportsSpray } from '../src/broadleaf-sprays.js'
 import { supportsOpenCrown } from '../src/open-grown.js'
 import { shootAtlas } from '../src/shoot-atlas.js'
 import { deadStubPanel, deadStubsFromURL, supportsDeadStubs } from './dead-stubs.js'
@@ -1656,42 +1657,45 @@ function inspector() {
     if (recipe.leafOpacity != null) field(leaves, 'Leaf opacity', 'leafOpacity', 1, '%')
     field(leaves, 'Leaf scale', 'leafSize', 0.01)
     field(leaves, 'Droop', 'droop')
-    if (recipe.species === 'English Oak' || recipe.species === 'Weeping Willow') {
-      const enabled = supportsOpenCrown(recipe)
+    const crownToggle = (key, label, enabled, title, disabled) => {
       root.insertAdjacentHTML(
         'beforeend',
-        `<section class="growth"><button class="growthToggle" id="openGrown" role="switch" aria-checked="${!!recipe.openGrown}" ${enabled ? '' : 'disabled'}>${svg('Leaf')}Open-grown crown<span></span></button></section>`,
+        `<section class="growth"><button class="growthToggle" id="${key}" role="switch" aria-checked="${!!recipe[key]}" ${enabled ? '' : 'disabled'}>${svg('Leaf')}${label}<span></span></button></section>`,
       )
-      const toggle = $('openGrown')
-      toggle.title = enabled
-        ? 'Spread into major boughs and heal dead stubs around old branch scars'
-        : 'Available on standing trees without pollarding, branch sketches or age controls'
+      const toggle = $(key)
+      toggle.title = enabled ? title : disabled
       toggle.onclick = () => {
         record()
-        if (recipe.openGrown) delete recipe.openGrown
-        else recipe.openGrown = true
-        toggle.setAttribute('aria-checked', String(!!recipe.openGrown))
+        if (recipe[key]) delete recipe[key]
+        else recipe[key] = true
+        toggle.setAttribute('aria-checked', String(!!recipe[key]))
         rebuild()
       }
     }
-    if (recipe.species === 'Weeping Willow') {
-      const enabled = shootAtlas({ ...recipe, shootLOD: true })
-      root.insertAdjacentHTML(
-        'beforeend',
-        `<section class="growth"><button class="growthToggle" id="shootLOD" role="switch" aria-checked="${!!recipe.shootLOD}" ${enabled ? '' : 'disabled'}>${svg('Leaf')}Hanging shoot LODs<span></span></button></section>`,
+    if (recipe.species === 'English Oak' || recipe.species === 'Weeping Willow')
+      crownToggle(
+        'openGrown',
+        'Open-grown crown',
+        supportsOpenCrown(recipe),
+        'Spread into major boughs and heal dead stubs around old branch scars',
+        'Available on standing trees without pollarding, branch sketches or age controls',
       )
-      const toggle = $('shootLOD')
-      toggle.title = enabled
-        ? 'Group leaves on each willow stem at game and mobile detail'
-        : 'Select a native willow without pollarding, branch sketches, custom organs or epiphytes'
-      toggle.onclick = () => {
-        record()
-        if (recipe.shootLOD) delete recipe.shootLOD
-        else recipe.shootLOD = true
-        toggle.setAttribute('aria-checked', String(!!recipe.shootLOD))
-        rebuild()
-      }
-    }
+    if (recipe.species === 'Weeping Willow')
+      crownToggle(
+        'shootLOD',
+        'Hanging shoot LODs',
+        shootAtlas({ ...recipe, shootLOD: true }),
+        'Group leaves on each willow stem at game and mobile detail',
+        'Select a native willow without pollarding, branch sketches, custom organs or epiphytes',
+      )
+    if (supportsSpray(recipe))
+      crownToggle(
+        'sprayLOD',
+        'Leaf spray LODs',
+        sprayAtlas({ ...recipe, sprayLOD: true }),
+        'Keep foliage attached to the supporting twig at game and mobile detail',
+        'Use native leaves without pollarding, custom organs, branch sketches or epiphytes',
+      )
     if (kind === 'tree') {
       const rebuildSoon = (done) => {
         clearTimeout(pending)
@@ -2302,6 +2306,7 @@ recipe = rules({
   growth: growthFromURL(params),
   epiphytes: epiphytesFromURL(params),
   deadStubs: deadStubsFromURL(params),
+  sprayLOD: params.get('sprayLOD') === '1',
   openGrown: params.get('openGrown') === '1',
   shootLOD: params.get('shootLOD') === '1',
   ...variantRecipe(initialItem, $('plantVariant').value),
@@ -2563,6 +2568,7 @@ connectStudio({
             patch[key] === false &&
             ['English Oak', 'Weeping Willow'].includes(recipe.species)
           ) &&
+          !(key === 'sprayLOD' && patch[key] === false && supportsSpray(recipe)) &&
           !(key === 'shootLOD' && patch[key] === false && recipe.species === 'Weeping Willow') &&
           String(next[key]).toLowerCase() !== String(patch[key]).toLowerCase()
         )

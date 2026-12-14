@@ -125,7 +125,11 @@ function grids(tree, factor, emit, emitLeaf, paths) {
   const bark = { triangles, vertices }
   const shoots = paths?.plan ?? planShoots(tree, factor)
   if (shoots)
-    return { bark, shoots, stats: { triangles: triangles + 2 * shoots.budget, leaves: shoots.count } }
+    return {
+      bark,
+      shoots,
+      stats: { triangles: triangles + 2 * shoots.budget, leaves: shoots.count + shoots.blades },
+    }
   vertices = triangles = 0
   const total =
     isPatchMesh(tree.recipe) && tree.stats.leaves ? cardLayouts[tree.recipe.planes] : tree.stats.leaves

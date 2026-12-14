@@ -37,6 +37,7 @@ import { barkField, barkSettings } from './bark.js'
 import { supportsSurfaceRoots, surfaceRoots } from './surface-roots.js'
 import { branchScars } from './branch-scars.js'
 import { openCrown } from './open-grown.js'
+import { sprayAtlas } from './broadleaf-sprays.js'
 import { shootAtlas, shootAngle } from './shoot-atlas.js'
 import { foliageProfile } from './foliage.js'
 import { branchTiers, shootLayout, shootLength } from './shoot-layout.js'
@@ -2493,7 +2494,7 @@ function growBase(recipe) {
     crown.userData.epiphytes = attached.mounts
     crown.lodGrids = attached.grids
   }
-  if (pendant) {
+  if (pendant || sprayAtlas(p)) {
     const uv = crown.attributes.uv.array
     for (let i = 0; i < uv.length; i++) uv[i] *= 0.5
   }

@@ -1,3 +1,5 @@
+import { sprayAtlas, sprayTile, paintSpray } from './broadleaf-sprays.js'
+
 // The standard brush still paints all four blades. Keep them in the
 // first quadrant for close views and use them as the source for 24
 // distinct, longer cutouts. One PBR material serves every mesh level.
@@ -50,9 +52,11 @@ export function packShoots(p, n, albedo, normal, orm) {
     [0, 0.25, 0.25, 0.25],
     [0.25, 0.25, 0.25, 0.25],
   ]
+  const broad = sprayAtlas(p)
   const scale = Math.max(1, 1024 / n),
-    width = (n / 8) * scale,
-    height = 2 * width
+    columns = broad ? 4 : 8,
+    width = (n / columns) * scale,
+    height = (n / 4) * scale
   const stem = [1, 3, 5].map((i) => parseInt(p.bark.slice(i, i + 2), 16))
   const colour = new Uint8ClampedArray(width * height * 4)
   const relief = new Uint8ClampedArray(colour.length)
@@ -102,51 +106,55 @@ export function packShoots(p, n, albedo, normal, orm) {
 
   const values = new Uint32Array(10)
   const source = 4 * (Math.floor(n / 8) + n * Math.floor(n / 8))
-  for (let tile = 0; tile < 24; tile++) {
-    const rect = shootTile(tile)
+  for (let tile = 0; tile < columns * 3; tile++) {
+    const rect = broad ? sprayTile(tile) : shootTile(tile)
     tiles.push(rect)
     const [u, v] = rect
     const noise = (k) => 0.5 + 0.5 * Math.sin((k + tile * 397) * 649.241 + Math.cos(k * 10.15) * 3.1)
     colour.fill(0)
-    // Keep the rachis at the wood axis. Drape the short lateral sprays
-    // alternately, graduating from a heavier shoulder to a single tip.
-    const end = height * (0.715 + 0.165 * noise(49)),
-      bend = width * (noise(112) - 0.5) * 0.25
-    const axis = (t) =>
-      width * 0.5 + Math.sin((4 + 3 * noise(87)) * t + tile) * Math.sin(Math.PI * t) * bend
-    for (let k = 0; k < 20; k++) {
-      const x = axis(k / 20)
-      stroke(x, (k * end) / 20, axis((k + 1) / 20) - x, end / 20 + 0.6, width * (0.018 - 0.00057 * k))
-    }
-    const forks = 8 + (tile % 6)
-    for (let g = 0; g < forks; g++) {
-      const t = (g + 0.12 + 0.43 * noise(g + 46)) / forks
-      const x = axis(t),
-        y = t * end
-      const dx = (g % 2 ? 1 : -1) * width * (0.068 + 0.234 * noise(g + 64)) * (1 - 0.33 * t)
-      const dy = Math.min(end - y, end * (0.046 + 0.079 * noise(g + 7)))
-      stroke(x, y, dx, dy, width * 0.0105)
-      const count = 3 + Math.floor(2.8 * noise(g + 36))
-      for (let j = 0; j < count; j++) {
-        const z = g * 11 + 57 * tile + j,
-          r = j / (count - 1)
-        const angle = (j % 2 ? 1 : -1) * (0.23 + 0.85 * noise(z) + 0.27 * (1 - r)) + 0.19 * Math.sign(dx)
-        const length = height * (0.072 + 0.097 * noise(z + 156)) * (1 - 0.26 * t)
-        const w = width * (0.051 + 0.075 * noise(z + 82))
-        stroke(
-          x + r * dx,
-          y + r * dy - 1,
-          length * Math.sin(angle),
-          length * Math.cos(angle),
-          w,
-          z % 4,
-          0.8 + 0.38 * noise(z + 19),
-        )
+    if (broad) paintSpray(p, tile, width, noise, stroke)
+    else {
+      // Keep the rachis at the wood axis. Drape the short lateral sprays
+      // alternately, graduating from a heavier shoulder to a single tip.
+      const end = height * (0.715 + 0.165 * noise(49)),
+        bend = width * (noise(112) - 0.5) * 0.25
+      const axis = (t) =>
+        width * 0.5 + Math.sin((4 + 3 * noise(87)) * t + tile) * Math.sin(Math.PI * t) * bend
+      for (let k = 0; k < 20; k++) {
+        const x = axis(k / 20)
+        stroke(x, (k * end) / 20, axis((k + 1) / 20) - x, end / 20 + 0.6, width * (0.018 - 0.00057 * k))
       }
+      const forks = 8 + (tile % 6)
+      for (let g = 0; g < forks; g++) {
+        const t = (g + 0.12 + 0.43 * noise(g + 46)) / forks
+        const x = axis(t),
+          y = t * end
+        const dx = (g % 2 ? 1 : -1) * width * (0.068 + 0.234 * noise(g + 64)) * (1 - 0.33 * t)
+        const dy = Math.min(end - y, end * (0.046 + 0.079 * noise(g + 7)))
+        stroke(x, y, dx, dy, width * 0.0105)
+        const count = 3 + Math.floor(2.8 * noise(g + 36))
+        for (let j = 0; j < count; j++) {
+          const z = g * 11 + 57 * tile + j,
+            r = j / (count - 1)
+          const angle =
+            (j % 2 ? 1 : -1) * (0.23 + 0.85 * noise(z) + 0.27 * (1 - r)) + 0.19 * Math.sign(dx)
+          const length = height * (0.072 + 0.097 * noise(z + 156)) * (1 - 0.26 * t)
+          const w = width * (0.051 + 0.075 * noise(z + 82))
+          stroke(
+            x + r * dx,
+            y + r * dy - 1,
+            length * Math.sin(angle),
+            length * Math.cos(angle),
+            w,
+            z % 4,
+            0.8 + 0.38 * noise(z + 19),
+          )
+        }
+      }
+      stroke(width * 0.5, end - 2, bend * 0.77, height * 0.112, width * 0.046, tile % 4)
     }
-    stroke(width * 0.5, end - 2, bend * 0.77, height * 0.112, width * 0.046, tile % 4)
     for (let y = 0; y < n / 4; y++)
-      for (let x = 0; x < n / 8; x++) {
+      for (let x = 0; x < n / columns; x++) {
         const dst = 4 * ((v * n + y) * n + u * n + x)
         let count = 0
         values.fill(0)

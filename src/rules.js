@@ -1,3 +1,4 @@
+import { supportsSpray } from './broadleaf-sprays.js'
 import { branchSketch } from './branch-sketch.js'
 import { shaderGraph } from './shader/schema.js'
 import { evergreenPresets } from './plants/evergreens.js'
@@ -2385,6 +2386,7 @@ export function rules(input = {}) {
     input.openGrown === true
   )
     result.openGrown = true
+  if (input.sprayLOD === true && supportsSpray(result)) result.sprayLOD = true
   if (result.species === 'Weeping Willow' && input.shootLOD === true) result.shootLOD = true
   if (input.shader != null && input.shader !== false) result.shader = shaderGraph(input.shader)
   return result

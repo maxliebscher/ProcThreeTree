@@ -8,6 +8,7 @@ import { paintNature } from './nature/texture.js'
 import { paintStone } from './rocks/material.js'
 import { growthParameters } from './growth.js'
 import { foliageMips } from './foliage-mips.js'
+import { sprayAtlas } from './broadleaf-sprays.js'
 import { shootAtlas, packShoots } from './shoot-atlas.js'
 import { flowerSurface } from './plants/flower-surface.js'
 import { isCard, isTreeMesh, floweringShape, fruitShape, shrubs } from './plants/catalog.js'
@@ -90,7 +91,7 @@ export function generateMaps(input = {}, kind = 'bark') {
     }
   }
   if (p.shader) shadeMaps(p.shader, wood ? 'bark' : 'leaf', { albedo, normal, orm, n })
-  if (!wood && shootAtlas(p)) {
+  if (!wood && (shootAtlas(p) || sprayAtlas(p))) {
     const tiles = packShoots(p, n, albedo, normal, orm)
     return createMaps({ albedo, normal, orm, mips: foliageMips(albedo, n, tiles) }, n, kind)
   }

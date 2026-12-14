@@ -1,3 +1,4 @@
+import { supportsSpray } from '../src/broadleaf-sprays.js'
 import { shaderTools } from './shader/tools.js'
 import { compareStudy, studyReference } from '../src/studies/index.js'
 import { svg } from './icons.js'
@@ -46,6 +47,10 @@ const editable = {
   bark: color,
   underside: color,
   variant: { type: 'string', maxLength: 40 },
+  sprayLOD: {
+    type: 'boolean',
+    description: 'Group leaves by twig on supported broadleaves at game and mobile detail.',
+  },
   openGrown: {
     type: 'boolean',
     description: 'Split large boughs and heal branch scars on the English Oak or Weeping Willow.',
@@ -66,13 +71,15 @@ function controls({ model }) {
   return fields(
     Object.fromEntries(
       Object.entries(editable).filter(([key]) =>
-        key === 'openGrown'
-          ? ['English Oak', 'Weeping Willow'].includes(model.species)
-          : key === 'shootLOD'
-            ? model.species === 'Weeping Willow'
-            : key === 'deadStubs'
-              ? supportsDeadStubs(model)
-              : Object.hasOwn(model, key) || key === 'variant',
+        key === 'sprayLOD'
+          ? supportsSpray(model)
+          : key === 'openGrown'
+            ? ['English Oak', 'Weeping Willow'].includes(model.species)
+            : key === 'shootLOD'
+              ? model.species === 'Weeping Willow'
+              : key === 'deadStubs'
+                ? supportsDeadStubs(model)
+                : Object.hasOwn(model, key) || key === 'variant',
       ),
     ),
     (schema, key) => {

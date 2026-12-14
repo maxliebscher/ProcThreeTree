@@ -1,11 +1,13 @@
 import { Vector3 } from 'three'
-import { leafRecorder } from './leaf-transforms.js'
+import { sprayAtlas, sprayTile } from './broadleaf-sprays.js'
+import { leafRecorder, reducedLeafWriter, sprayExtent } from './leaf-transforms.js'
 import { shootAtlas, shootTile, shootAngle } from './shoot-atlas.js'
 
 // The growth pass emits the leaves of each spray consecutively. Reuse
 // the same number of quads as the standard blade thinning at this factor.
 export function planShoots(tree, factor) {
-  if (!shootAtlas(tree.recipe) || factor > 0.12 || !tree.stats.leaves) return
+  const broad = sprayAtlas(tree.recipe)
+  if ((!shootAtlas(tree.recipe) && !broad) || factor > 0.12 || !tree.stats.leaves) return
   const { rigLinks } = tree.children[1].geometry
   const { lodGrids } = tree.children[0].geometry
   const keep = factor ** 0.65 * 1.3
@@ -17,7 +19,10 @@ export function planShoots(tree, factor) {
     if (!i || id !== rigLinks[2 * i - 2]) count++
     if ((i * 0.61803398875) % 1 < keep) budget++
   }
-  return { count: Math.min(count, budget), budget }
+  // Pay for the visible outer blades with redundant tessellation in
+  // the closest spray mesh. Keep a folded section for each shoot.
+  const blades = broad ? Math.floor(Math.max(0, budget - count * 2.45) * 0.81) : 0
+  return { count: Math.min(count, budget), budget, broad, blades }
 }
 
 // Reconstruct the centreline through the rings actually kept by grids().
@@ -79,7 +84,8 @@ function distribute({ paths, plan }, links) {
     while (links[end] === id) end += 2
     rows.push({ id, path, length, first: i / 2, count: (end - i) / 2 })
   }
-  const { budget, count } = plan
+  const count = plan.count,
+    budget = plan.budget - plan.blades
   if (rows.length > count) {
     // When even one quad per shoot exceeds the budget, keep each fork's
     // longest spray first. Further omissions are nested across levels.
@@ -111,9 +117,9 @@ function distribute({ paths, plan }, links) {
     const s = rows[i]
     target += (budget - count) * (extent ? s.length / extent : 1 / count)
     let quads = 1 + Math.round(target) - used
-    if (quads >= 5 && quads % 2 && i < count - 1) quads--
+    if (quads >= (plan.broad ? 3 : 5) && quads % 2 && i < count - 1) quads--
     used += quads - 1
-    s.w = quads >= 4 && quads % 2 === 0 ? 2 : 1
+    s.w = quads >= (plan.broad ? 2 : 4) && quads % 2 === 0 ? 2 : 1
     s.h = quads / s.w
     vertices += (s.h + 1) * (s.w + 1)
   }
@@ -123,12 +129,17 @@ function distribute({ paths, plan }, links) {
 export function buildShoots(tree, layout, writer) {
   const [wood, crown] = tree.children.map((m) => m.geometry)
   const { rows, vertices } = distribute(layout, crown.rigLinks)
-  const { g } = writer(crown, { vertices, triangles: 2 * layout.plan.budget })
+  const { broad, blades } = layout.plan
+  const { g, write } = writer(crown, {
+    vertices: vertices + 4 * blades,
+    triangles: 2 * layout.plan.budget,
+  })
   const src = crown.attributes,
     dst = g.attributes
   const indices = g.index.array
   const frames = leafRecorder()
   const stride = crown.userData.bladeStride ?? src.position.count / tree.stats.leaves
+  const fraction = blades / Math.max(1, tree.stats.leaves)
   const scale = tree.parameters.height / 11
   const span = 0.76 * scale * (tree.parameters.leafSize / 0.21) ** 0.68
   const point = new Vector3(),
@@ -137,17 +148,47 @@ export function buildShoots(tree, layout, writer) {
     fold = new Vector3(),
     normal = new Vector3(),
     dir = new Vector3()
-  let vertex = 0,
-    cursor = 0
+  let vertex = 4 * blades,
+    cursor = 6 * blades
+  const bladeFrames = blades && reducedLeafWriter(crown.leafFrames, g, blades + rows.length)
+  if (blades) {
+    // Stratify the surviving original leaves along the shoot. Their
+    // midribs follow the same reduced path as the cluster underneath.
+    const retain = Math.max(1.03, 1.31 - 1.05 * fraction)
+    for (let b = 0; b < blades; b++) {
+      const i = Math.floor((b + 0.5) / fraction)
+      const path = layout.paths[crown.rigLinks[2 * i]]
+      const at = crown.rigLinks[2 * i + 1] * (path.rings.length - 1)
+      const k = Math.min(path.rings.length - 2, Math.floor(at))
+      const support = pivot.copy(path.rings[k]).lerp(path.rings[k + 1], at - k)
+      write(i * stride, stride / 3 - 1, 2, 1, 1, retain, support)
+      bladeFrames(i, retain, support)
+    }
+  }
   for (const { id, path, length, first, count, w, h, cover = 1 } of rows) {
     const { rings } = path
-    const width =
+    let width =
       span *
       (1 + 0.26 * Math.sin(id * 135.393)) *
       Math.max(0.3, length / (3 * scale)) ** -0.17 *
       Math.min(1.43, (count / 35) ** 0.46) *
       cover
-    const [u, v, du, dv] = shootTile(id)
+    let overhang = 0
+    if (broad) {
+      const extent = sprayExtent(crown.leafFrames, first, count)
+      overhang = extent.blade * 0.87
+      // Paired maple blades occupy more of their rectangular island.
+      const widthScale = tree.parameters.shape === 'maple' ? 0.536 : 0.776
+      width =
+        extent.side *
+        widthScale *
+        (0.97 + 0.16 * Math.sin(id * 135.393)) *
+        Math.min(1.13, 0.84 + (0.15 * length) / Math.max(0.001, extent.side)) *
+        cover *
+        Math.max(0.54, 1 - 1.05 * fraction)
+      overhang *= 1 - 0.83 * fraction
+    }
+    const [u, v, du, dv] = broad ? sprayTile(id) : shootTile(id)
     const phase = shootAngle(id, 0)
     const seed = Math.imul(id + 1, 0x9e3779b1) ^ Math.imul(tree.recipe.seed, 0x27d4eb2d)
     dir.subVectors(rings.at(-1), rings[0]).normalize()
@@ -157,26 +198,56 @@ export function buildShoots(tree, layout, writer) {
       const k = Math.min(rings.length - 2, Math.floor(at))
       const center = pivot.copy(rings[k]).lerp(rings[k + 1], at - k)
       // Side growth and the weight of the tip pull the rachis into a bow.
+      if (broad) center.addScaledVector(dir, overhang * t)
       center.x += Math.sin(phase) * width * 0.123 * Math.sin(Math.PI * t)
       center.z += Math.cos(phase) * width * 0.123 * Math.sin(Math.PI * t)
       const spin = shootAngle(id, t)
-      side.set(Math.cos(spin), 0.32 * Math.sin(id * 0.23) * t, Math.sin(spin))
+      if (broad) {
+        side.set(0, 1, 0).cross(dir)
+        if (side.lengthSq() < 1e-8) side.set(1, 0, 0)
+        side.applyAxisAngle(dir, spin + 0.32 * Math.sin(2.4 * id + t * 3.32))
+      } else side.set(Math.cos(spin), 0.32 * Math.sin(id * 0.23) * t, Math.sin(spin))
       side.addScaledVector(dir, -side.dot(dir)).normalize()
       fold.crossVectors(side, dir)
-      if (!j) frames.add(center, dir, side, width, length, 'shoot', id)
+      if (!j)
+        frames.add(
+          center,
+          dir,
+          side,
+          width,
+          length + overhang,
+          'shoot',
+          broad ? id + tree.stats.leaves : id,
+        )
       const pick = (first + Math.round(t * (count - 1))) * stride + 1
-      const tint = 1.28 + 0.28 * Math.cos(id * 17) + 0.33 * t
+      const tint = broad
+        ? 0.93 + 0.115 * Math.cos(id * 17) + 0.19 * t
+        : 1.28 + 0.28 * Math.cos(id * 17) + 0.33 * t
       const bone = path.start + Math.round(t * path.rows) * (path.cols + 1)
       for (let x = 0; x <= w; x++) {
         const f = x / w,
           i = vertex++
-        point.copy(center).addScaledVector(side, (f - 0.5) * width * (1 - 0.31 * t))
+        point.copy(center).addScaledVector(side, (f - 0.5) * width * (1 - (broad ? 0.11 : 0.31) * t))
         if (w === 2 && x !== 1)
-          point.addScaledVector(fold, width * (0.076 + 0.067 * Math.sin(id + t * 3)))
-        normal
-          .fromBufferAttribute(src.normal, pick)
-          .addScaledVector(side, (f - 0.5) * 0.44)
-          .normalize()
+          point.addScaledVector(
+            fold,
+            width *
+              (broad
+                ? (0.169 + 0.071 * Math.sin(id + t * 3)) * (0.87 + 0.13 * t)
+                : 0.076 + 0.067 * Math.sin(id + t * 3)),
+          )
+        if (broad) {
+          normal.set(point.x, point.y - tree.parameters.height * 0.56, point.z).normalize()
+          normal.y += 0.88
+          normal
+            .addScaledVector(dir, 0.47)
+            .addScaledVector(side, (f - 0.5) * 0.84)
+            .normalize()
+        } else
+          normal
+            .fromBufferAttribute(src.normal, pick)
+            .addScaledVector(side, (f - 0.5) * 0.44)
+            .normalize()
         dst.position.setXYZ(i, point.x, point.y, point.z)
         dst.normal.setXYZ(i, normal.x, normal.y, normal.z)
         dst.color.setXYZ(
@@ -203,7 +274,9 @@ export function buildShoots(tree, layout, writer) {
       }
     }
   }
-  g.leafFrames = frames.finish()
+  const shoots = frames.finish()
+  if (blades) g.leafFrames.set(shoots, g.leafFrames.length - shoots.length)
+  else g.leafFrames = shoots
   return { g }
 }
 

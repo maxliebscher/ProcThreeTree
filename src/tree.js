@@ -13,6 +13,7 @@ import { applyBarkShader } from './bark-shader.js'
 import { grow } from './grow.js'
 import { rules } from './rules.js'
 import { generateMaps } from './maps.js'
+import { sprayAtlas } from './broadleaf-sprays.js'
 import { shootAtlas } from './shoot-atlas.js'
 import { twigCoverage } from './twig-coverage.js'
 // Apply the key's shadow visibility before adding transmitted light.
@@ -101,7 +102,7 @@ export class ThreeJSTreeGen extends T.Group {
       const effective = growthParameters(spec)
       if (JSON.stringify(spec.shader) !== JSON.stringify(this.recipe.shader))
         throw Error('Material changes require a new tree')
-      if (shootAtlas(spec) !== shootAtlas(this.recipe))
+      if (shootAtlas(spec) !== shootAtlas(this.recipe) || sprayAtlas(spec) !== sprayAtlas(this.recipe))
         throw Error('Material changes require a new tree')
       if (
         p.asset === 'rock' &&
@@ -115,6 +116,7 @@ export class ThreeJSTreeGen extends T.Group {
         [
           ...(Boolean(spec.epiphytes) !== Boolean(this.recipe.epiphytes) ? ['epiphytes'] : []),
           ...(meshAtlas(spec) !== meshAtlas(this.recipe) ? ['detail'] : []),
+          ...(sprayAtlas(spec) ? ['arrangement'] : []),
           ...leafMapKeys,
           ...barkMapKeys,
           'seed',
