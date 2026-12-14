@@ -44,6 +44,7 @@ import {
 } from './projects.js'
 import { projectsPanel } from './recovery.js'
 import { epiphytePanel, epiphytesFromURL } from './epiphytes.js'
+import { supportsOpenCrown } from '../src/open-grown.js'
 import { shootAtlas } from '../src/shoot-atlas.js'
 import { deadStubPanel, deadStubsFromURL, supportsDeadStubs } from './dead-stubs.js'
 import { growthPanel, growthFromURL } from './growth.js'
@@ -1655,6 +1656,24 @@ function inspector() {
     if (recipe.leafOpacity != null) field(leaves, 'Leaf opacity', 'leafOpacity', 1, '%')
     field(leaves, 'Leaf scale', 'leafSize', 0.01)
     field(leaves, 'Droop', 'droop')
+    if (recipe.species === 'English Oak' || recipe.species === 'Weeping Willow') {
+      const enabled = supportsOpenCrown(recipe)
+      root.insertAdjacentHTML(
+        'beforeend',
+        `<section class="growth"><button class="growthToggle" id="openGrown" role="switch" aria-checked="${!!recipe.openGrown}" ${enabled ? '' : 'disabled'}>${svg('Leaf')}Open-grown crown<span></span></button></section>`,
+      )
+      const toggle = $('openGrown')
+      toggle.title = enabled
+        ? 'Spread into major boughs and heal dead stubs around old branch scars'
+        : 'Available on standing trees without pollarding, branch sketches or age controls'
+      toggle.onclick = () => {
+        record()
+        if (recipe.openGrown) delete recipe.openGrown
+        else recipe.openGrown = true
+        toggle.setAttribute('aria-checked', String(!!recipe.openGrown))
+        rebuild()
+      }
+    }
     if (recipe.species === 'Weeping Willow') {
       const enabled = shootAtlas({ ...recipe, shootLOD: true })
       root.insertAdjacentHTML(
@@ -2283,6 +2302,7 @@ recipe = rules({
   growth: growthFromURL(params),
   epiphytes: epiphytesFromURL(params),
   deadStubs: deadStubsFromURL(params),
+  openGrown: params.get('openGrown') === '1',
   shootLOD: params.get('shootLOD') === '1',
   ...variantRecipe(initialItem, $('plantVariant').value),
   ...(params.get('view') !== 'forest' && /^\d{1,6}$/.test(requestedSeed)
@@ -2538,6 +2558,11 @@ connectStudio({
           key !== 'growth' &&
           key !== 'epiphytes' &&
           key !== 'deadStubs' &&
+          !(
+            key === 'openGrown' &&
+            patch[key] === false &&
+            ['English Oak', 'Weeping Willow'].includes(recipe.species)
+          ) &&
           !(key === 'shootLOD' && patch[key] === false && recipe.species === 'Weeping Willow') &&
           String(next[key]).toLowerCase() !== String(patch[key]).toLowerCase()
         )

@@ -95,6 +95,7 @@ function sourceKey(part, recipe) {
     (recipe.epiphytes && part !== 'bark'
       ? '|mounts' + (part === 'geometry' ? JSON.stringify(recipe.epiphytes) : '')
       : '') +
+    (recipe.openGrown && part === 'geometry' ? '|open' : '') +
     (recipe.shootLOD && part !== 'bark'
       ? '|shoots:' + shootAtlas(recipe) + (part === 'leaf' ? recipe.bark : '')
       : '') +

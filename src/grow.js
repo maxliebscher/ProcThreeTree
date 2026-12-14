@@ -35,6 +35,8 @@ import { fitJunction, junction } from './junction.js'
 import { noiseSource } from './noise.js'
 import { barkField, barkSettings } from './bark.js'
 import { supportsSurfaceRoots, surfaceRoots } from './surface-roots.js'
+import { branchScars } from './branch-scars.js'
+import { openCrown } from './open-grown.js'
 import { shootAtlas, shootAngle } from './shoot-atlas.js'
 import { foliageProfile } from './foliage.js'
 import { branchTiers, shootLayout, shootLength } from './shoot-layout.js'
@@ -182,6 +184,7 @@ function growBase(recipe) {
     }
   if (isCard(recipe.species)) return cardGeometry(recipe)
   const p = specimen(growthParameters(recipe))
+  const open = p.openGrown && openCrown(p, random(p.seed + 15313))
   const bareShoots = shootAtlas(p) && !p.density
   const drawnTrunk = p.branchSketch?.trunk
   if (drawnTrunk) p.radius *= drawnTrunk.width
@@ -324,6 +327,7 @@ function growBase(recipe) {
         }
       }
       if (level === 3 && willow) pt.x += sin(t * 10 + phase) * length * 0.015
+      if (open && !root) open.bend(pt, level, t, lateral, length, phase)
       points.push(pt)
     }
     if (root) return root(points)
@@ -505,6 +509,7 @@ function growBase(recipe) {
           0.056 * sin(5 * a + 3 * t) +
           0.035 * cos(3 * a - 2 * t) +
           flare * (1 + (grounded ? 0.35 : 0.56) * cos(9 * a + 2 * t))
+        if (open) k += open.relief(a, t, level)
         if ((kapok || fig || tualang || crownForm?.buttress) && !level && t < 0.29) {
           // Thin buttress fins blend into the trunk above the root flare.
           const ridge = pow(0.5 + 0.5 * cos(7 * a + 0.55 * sin(10 * t)), 12)
@@ -730,6 +735,7 @@ function growBase(recipe) {
   if (joshua) stemHeight = 0.64
   if (umbrella) stemHeight = 0.78
   if (oak) stemHeight = 0.82
+  if (open) stemHeight = willow ? 0.82 : 0.715
   if (baobab || olive || banyan) stemHeight = 0.68
   if (dragon) stemHeight = 0.53
   if (poinciana) stemHeight = 0.76
@@ -1863,7 +1869,9 @@ function growBase(recipe) {
         : crownForm?.bole
           ? p.start + (0.986 - p.start) * (0.33 + 0.67 * level)
           : p.start + (0.986 - p.start) * level,
-      base = fork ? fork.base : at(leaders[i % leaders.length], t)
+      seat = open && open.seat(i, u, offset, t, trunk, at),
+      base = seat ? seat.base : fork ? fork.base : at(leaders[i % leaders.length], t)
+    if (seat) a = seat.angle
     let profile = spruce ? pow(1 - u, 0.82) : pow(1 - u, oak ? 0.3 : 0.47) * (0.84 + 0.27 * sin(u * PI))
     if (grandidier) profile = 1 - 0.57 * u
     if (pohutukawa || palo || silk || fever) profile = 1.06 - 0.74 * u
@@ -1916,7 +1924,7 @@ function growBase(recipe) {
     if (crownForm) profile = branchReach(crownForm, u)
     if (riverBirch) profile *= 0.76
     if (broadleaf) profile *= broadleaf.lower + (broadleaf.upper - broadleaf.lower) * u
-    const reach = fork
+    let reach = fork
       ? fork.reach
       : h * p.spread * profile * (0.87 + (0.11 + 0.28 * p.irregularity) * r())
     let rise =
@@ -1971,6 +1979,10 @@ function growBase(recipe) {
     if (ginkgo) rise = (h - base.y) * (0.41 * p.lift + 0.047 * r() + 0.29 * u)
     if (quadrijuga) rise = (h * (0.64 + 0.29 * u + 0.105 * r()) - base.y) * (0.47 + p.lift)
     if (fork) rise = fork.rise
+    if (seat) {
+      reach *= seat.scale
+      rise = max(-0.2 * base.y, rise * seat.lift + seat.rise)
+    }
     // Preserve branch indices and random draws as the crown fills out. Stagger
     // expansion of the laterals instead of rerolling every fork each birthday.
     const expansion = p.growth ? 0.33 + 0.67 * min(1, max(0, p.development * 2.15 + 0.54 - rank)) : 1
@@ -1989,12 +2001,14 @@ function growBase(recipe) {
       d.multiplyScalar(expansion * (1 + bias))
       d.x += reach * p.exposure * 0.2
     }
-    const radius = fork
-      ? p.radius * Math.sqrt(expansion) * fork.radius
-      : p.radius *
-        Math.sqrt(expansion) *
-        (grandidier || crownForm?.bole ? 0.46 - 0.2 * u : 0.48 - 0.405 * u) *
-        (spruce || redwood ? 0.44 : gum || oak ? 1.04 : 1)
+    const radius = seat
+      ? seat.radius
+      : fork
+        ? p.radius * Math.sqrt(expansion) * fork.radius
+        : p.radius *
+          Math.sqrt(expansion) *
+          (grandidier || crownForm?.bole ? 0.46 - 0.2 * u : 0.48 - 0.405 * u) *
+          (spruce || redwood ? 0.44 : gum || oak ? 1.04 : 1)
     let arch
     if (fork) arch = form.bend * (0.112 * r() + (form.fill ? 0.073 : -0.026))
     else if (silverBirch) arch = 0.13 + 0.16 * (1 - u) * p.droop
@@ -2006,7 +2020,8 @@ function growBase(recipe) {
     else if (willow) arch = ghaf ? 0.145 : 0.24
     else if (umbrella) arch = 0.11
     else arch = (oak ? 0.094 - 0.123 * u : 0) - 0.012 + 0.087 * r()
-    const main = limb(base, d, radius, 12, rows === 3 ? 24 : 16, 1, arch)
+    const main = limb(base, d, radius, 12, rows === 3 ? 24 : 16, 1, seat ? seat.arch : arch)
+    if (seat) open.record(seat, main)
     // Old or chronically stressed trees keep occasional bare lower scaffolds.
     if (p.dieback && (i * 0.414214 + 0.47) % 1 < p.dieback * (1 - u)) continue
     // Exposed snags leave the oldest windward limbs bare.
@@ -2366,8 +2381,19 @@ function growBase(recipe) {
       const stubRng = random(p.seed + 7919)
       const boleBot = max(0.03, bandLo * 0.98)
       const boleTop = max(boleBot + 0.01, min(0.98, bandHi * 0.98))
+      if (open) {
+        branchScars(
+          parent,
+          { amount, low: boleBot, high: boleTop, scale: stubScale },
+          stubRng,
+          offset,
+          grids,
+          branches,
+          tipCaps,
+        )
+      }
       // Full density places 32 stubs before adding splinters.
-      const count = Math.max(1, Math.round(2 + amount * 30))
+      const count = open ? 0 : Math.max(1, Math.round(2 + amount * 30))
       for (let s = 0; s < count; s++) {
         const along = boleBot + (boleTop - boleBot) * ((s + 0.15 + stubRng() * 0.7) / count)
         const start = at(trunk, along)
@@ -2441,6 +2467,7 @@ function growBase(recipe) {
   trunkMesh.branchLayout = branchLayout
   trunkMesh.lodGrids = Uint16Array.from(grids)
   if (tipCaps.length) trunkMesh.tipCaps = Uint8Array.from(tipCaps)
+  if (open && Number.isFinite(stubStart)) trunkMesh.userData.scarStart = stubStart
   if (bareShoots && Number.isFinite(stubStart)) trunkMesh.userData.stubStart = stubStart
   trunkMesh.rigLinks = Float32Array.from(branches)
   const joint = new T.BufferAttribute(new Float32Array(wood.count * 3), 3)

@@ -69,7 +69,7 @@ function sites(p, wood) {
       level = grids[k + 2]
     const first = start
     start += (rows + 1) * (cols + 1)
-    if (level !== 1 || links[k] < 0) continue
+    if (level !== 1 || links[k] < 0 || k / 3 >= (wood.userData.scarStart ?? Infinity)) continue
     const extra = links[k + 2]
     function centre(row) {
       const pt = new Vector3(),

@@ -48,7 +48,7 @@ export function shootPaths(wood, plan) {
       span: rings[0].distanceTo(rings.at(-1)),
     }
     paths[id] = path
-    if (level < 2 || parent < 0 || parent >= id) return
+    if ((level < 2 && parent === 0) || parent < 0 || parent >= id) return
     const host = paths[parent],
       t = links[3 * id + 1]
     // Grown t excludes the collar rings preceding the branch axis.

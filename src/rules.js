@@ -2380,6 +2380,11 @@ export function rules(input = {}) {
     const sketch = branchSketch(input.branchSketch)
     if (sketch.trunk || sketch.branches.length) result.branchSketch = sketch
   }
+  if (
+    (result.species === 'English Oak' || result.species === 'Weeping Willow') &&
+    input.openGrown === true
+  )
+    result.openGrown = true
   if (result.species === 'Weeping Willow' && input.shootLOD === true) result.shootLOD = true
   if (input.shader != null && input.shader !== false) result.shader = shaderGraph(input.shader)
   return result

@@ -1,3 +1,4 @@
+import { supportsOpenCrown } from './open-grown.js'
 import { shootAtlas } from './shoot-atlas.js'
 import { planShoots, shootPaths, buildShoots, twigEdges, bendTest, winterBundles } from './shoot-lod.js'
 import { shadeGeometry } from './shader/bake.js'
@@ -78,7 +79,8 @@ function grids(tree, factor, emit, emitLeaf, paths) {
   const forkRows = tree.recipe.species?.startsWith('Polylepis') ? 6 : distant ? 2 : 3
   const keepBend = bare && factor < 0.03 ? bendTest(tree, factor) : null
   const bundles = bare && factor <= 0.12 ? winterBundles(tree, factor) : null
-  const minRows = bare ? [9, 7, 3, 2] : [distant ? 5 : 9, forkRows]
+  const open = tree.recipe.openGrown && supportsOpenCrown(tree.recipe)
+  const minRows = bare ? [9, 7, 3, 2] : open ? [10, 7, distant ? 2 : 3] : [distant ? 5 : 9, forkRows]
   const minSides = distant ? [5, 3] : [8, 5]
   let start = 0
   for (let i = 0; i < wood.length; i += 3) {
@@ -89,7 +91,8 @@ function grids(tree, factor, emit, emitLeaf, paths) {
     // continue walking the original grid offsets even for omitted twigs.
     const host = hosts.has(i / 3)
     const bundle = bundles?.get(i) ?? 1
-    if ((!distant || level < 3 || host || bare) && bundle) {
+    const scar = i / 3 >= (userData?.scarStart ?? Infinity)
+    if ((!distant || level < 3 || host || bare) && bundle && (!scar || factor >= 0.12 || host)) {
       // The six rock charts share edges even where a row meets a column.
       const stone = tree.recipe.asset === 'rock'
       let h = Math.min(rows, Math.max(stone ? 2 : (minRows[level] ?? 1), Math.round(rows * step)))
@@ -307,7 +310,10 @@ export function createMeshLOD(tree, factor) {
     const frames = tree.children[1].geometry.leafFrames
     const emitLeaf = frames && reducedLeafWriter(frames, leaf.g, counts.stats.leaves)
     const paths =
-      shootAtlas(tree.recipe) && !tree.stats.leaves ? shootPaths(tree.children[0].geometry) : null
+      (shootAtlas(tree.recipe) && !tree.stats.leaves) ||
+      (tree.recipe.openGrown && supportsOpenCrown(tree.recipe))
+        ? shootPaths(tree.children[0].geometry)
+        : null
     grids(tree, factor, (...args) => (bark.full() ? leaf : bark).write(...args), emitLeaf, paths)
   }
   cards?.foliage.dispose()
