@@ -107,7 +107,7 @@ function grids(tree, factor, emit, emitLeaf, paths) {
         bare &&
         rigLinks[i] >= 0 &&
         ((level === 3 && factor <= 0.12) || (level === 2 && factor < 0.03)) &&
-        !tipCaps?.[i / 3]
+        i / 3 < (userData.stubStart ?? Infinity)
       if (ribbon && level === 3 && !distant) h = Math.min(2, rows)
       if (ribbon && level === 3 && keepBend && !keepBend(start, rows, cols)) h = 1
       if (ribbon) w = 1
@@ -115,7 +115,7 @@ function grids(tree, factor, emit, emitLeaf, paths) {
       if (anchors) anchors.paths[i / 3] = { start, rows, cols, h }
       const shift = paths?.record(i / 3, start, rows, cols, h, level)
       const edges = ribbon && paths ? twigEdges(tree, paths.paths[i / 3], i / 3, bundle) : null
-      grid(start, rows, cols, h, w, 1, undefined, undefined, tipCaps?.[i / 3], shift, edges)
+      grid(start, rows, cols, h, w, 1, undefined, undefined, !ribbon && tipCaps?.[i / 3], shift, edges)
     } else paths?.record(i / 3, start, rows, cols, 0, level)
     start += (rows + 1) * (cols + 1)
   }

@@ -279,7 +279,7 @@ export function winterBundles(tree, factor) {
     const rows = wood.lodGrids[i],
       cols = wood.lodGrids[i + 1],
       parent = wood.rigLinks[i]
-    if (wood.lodGrids[i + 2] === 3 && parent >= 0 && !wood.tipCaps?.[i / 3]) {
+    if (wood.lodGrids[i + 2] === 3 && parent >= 0 && i / 3 < (wood.userData.stubStart ?? Infinity)) {
       const length = a
         .fromBufferAttribute(p, start)
         .distanceTo(b.fromBufferAttribute(p, start + rows * (cols + 1)))

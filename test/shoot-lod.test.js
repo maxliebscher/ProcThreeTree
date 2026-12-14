@@ -256,3 +256,22 @@ test('only reduced dormant wood needs the optional edge attribute', () => {
   assert.equal(bark.material.alphaToCoverage, false)
   tree.dispose()
 })
+
+test('closed twig tips still collapse to open strips while broken stubs keep caps', () => {
+  const tree = createTree({
+    ...willow,
+    habit: 'winter',
+    tipRadius: 0.033,
+    deadStubs: { amount: 0.32 },
+    surfaceRoots: 0.8,
+  })
+  const wood = tree.children[0].geometry
+  assert.ok(wood.userData.stubStart > 0 && wood.tipCaps[wood.userData.stubStart])
+  const lod = createMeshLOD(tree, 0.003)
+  const g = lod.children[0].geometry
+  checkGeometry(g)
+  assert.ok(g.attributes.twigEdge.array.some((v) => v === 1))
+  assert.equal(g.index.count, lod.stats.triangles * 3)
+  lod.dispose()
+  tree.dispose()
+})

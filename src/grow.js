@@ -2441,6 +2441,7 @@ function growBase(recipe) {
   trunkMesh.branchLayout = branchLayout
   trunkMesh.lodGrids = Uint16Array.from(grids)
   if (tipCaps.length) trunkMesh.tipCaps = Uint8Array.from(tipCaps)
+  if (bareShoots && Number.isFinite(stubStart)) trunkMesh.userData.stubStart = stubStart
   trunkMesh.rigLinks = Float32Array.from(branches)
   const joint = new T.BufferAttribute(new Float32Array(wood.count * 3), 3)
   for (let i = 0; i < joints.length; i += 4)
