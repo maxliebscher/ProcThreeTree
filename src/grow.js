@@ -35,6 +35,7 @@ import { fitJunction, junction } from './junction.js'
 import { noiseSource } from './noise.js'
 import { barkField, barkSettings } from './bark.js'
 import { supportsSurfaceRoots, surfaceRoots } from './surface-roots.js'
+import { shootAtlas, shootAngle } from './shoot-atlas.js'
 import { foliageProfile } from './foliage.js'
 import { branchTiers, shootLayout, shootLength } from './shoot-layout.js'
 import { random, rules } from './rules.js'
@@ -1211,6 +1212,7 @@ function growBase(recipe) {
     }
     leaves++
   }
+  const pendant = shootAtlas(p)
   const sprayBase = new V(),
     tangent = new V()
   function spray(line, cluster, tint, multiplier = 1, start = 0) {
@@ -1277,7 +1279,7 @@ function growBase(recipe) {
           : (p.arrangement === 'alternate' || (p.arrangement === 'native' && (willow || gumLeaves))
               ? i * PI
               : i * 2.39996) +
-            phase +
+            (pendant && p.arrangement === 'native' ? shootAngle(link.id, t) : phase) +
             j() * (p.arrangement === 'native' ? 0.45 : 0.072)
       if (conifer) {
         // Honour explicit spiral, opposite and whorled arrangements.
@@ -1299,7 +1301,7 @@ function growBase(recipe) {
       }
       axis
         .set(cos(a), j() * 0.74 + 0.39 - p.droop, sin(a))
-        .addScaledVector(tangent, willow ? 1.15 : 0.47)
+        .addScaledVector(tangent, pendant ? 0.28 + 0.73 * t : willow ? 1.15 : 0.47)
         .normalize()
       across.set(-sin(a), 0, cos(a)).applyAxisAngle(axis, j() * 0.97)
       if (gumLeaves) {
@@ -1324,7 +1326,7 @@ function growBase(recipe) {
           : 1) *
         (1 + j() * 0.31) *
         (spruce || pine ? 1.36 : 1)
-      blade(sprayBase, axis, across, size, cluster, localTint)
+      blade(sprayBase, axis, across, pendant ? size * (1.24 - 0.13 * t) : size, cluster, localTint)
     }
   }
   // Crossed sprays of long stamens sit above the leaves at the shoot tip.
@@ -2459,6 +2461,10 @@ function growBase(recipe) {
     crown.userData.hostVertices = attached.base
     crown.userData.epiphytes = attached.mounts
     crown.lodGrids = attached.grids
+  }
+  if (pendant) {
+    const uv = crown.attributes.uv.array
+    for (let i = 0; i < uv.length; i++) uv[i] *= 0.5
   }
   if (conifer) crown.userData.coniferShoots = true
   if (

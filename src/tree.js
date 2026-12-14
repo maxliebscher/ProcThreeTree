@@ -13,6 +13,7 @@ import { applyBarkShader } from './bark-shader.js'
 import { grow } from './grow.js'
 import { rules } from './rules.js'
 import { generateMaps } from './maps.js'
+import { shootAtlas } from './shoot-atlas.js'
 // Apply the key's shadow visibility before adding transmitted light.
 const leafLight = T.ShaderChunk.lights_fragment_begin.replace(
   /(getDirectionalLightInfo\([\s\S]*?)(RE_Direct\()/,
@@ -98,6 +99,8 @@ export class ThreeJSTreeGen extends T.Group {
       const spec = rules({ ...this.recipe, ...next })
       const effective = growthParameters(spec)
       if (JSON.stringify(spec.shader) !== JSON.stringify(this.recipe.shader))
+        throw Error('Material changes require a new tree')
+      if (shootAtlas(spec) !== shootAtlas(this.recipe))
         throw Error('Material changes require a new tree')
       if (
         p.asset === 'rock' &&

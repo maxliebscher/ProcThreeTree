@@ -46,6 +46,10 @@ const editable = {
   bark: color,
   underside: color,
   variant: { type: 'string', maxLength: 40 },
+  shootLOD: {
+    type: 'boolean',
+    description: 'Group the pendant shoots of a native Weeping Willow in the lower mesh levels.',
+  },
   deadStubs: {
     type: 'object',
     description: 'Broken branches on a generated trunk. Set amount to 0 to remove them.',
@@ -58,7 +62,11 @@ function controls({ model }) {
   return fields(
     Object.fromEntries(
       Object.entries(editable).filter(([key]) =>
-        key === 'deadStubs' ? supportsDeadStubs(model) : Object.hasOwn(model, key) || key === 'variant',
+        key === 'shootLOD'
+          ? model.species === 'Weeping Willow'
+          : key === 'deadStubs'
+            ? supportsDeadStubs(model)
+            : Object.hasOwn(model, key) || key === 'variant',
       ),
     ),
     (schema, key) => {

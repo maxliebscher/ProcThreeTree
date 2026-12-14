@@ -83,6 +83,8 @@ Extract the [complete engine kit](https://github.com/SamG-Coder/ProcThreeTree/re
 | --- | --- | --- | --- |
 | ![Unity oak in Linear colour space](docs/screens/unity.png) | ![Nanite mesh base colour in Unreal](docs/screens/unreal.png) | ![Godot Forward+ oak](docs/screens/godot.png) | ![Oak rendered in Blender Cycles](docs/screens/blender.png) |
 
+[Hanging shoot LODs](docs/hanging-shoots.md) preserve long sprays on Weeping Willow at Game and Mobile detail. Enable them under **Shape** in a build of this branch.
+
 **Which level am I looking at?** The sample Mobile LOD0 has 11,496 triangles. Its full source has 216,384. The first level in each profile has a different geometry budget. [Drag the comparison slider](https://samg-coder.github.io/ProcThreeTree/docs/#detail) to see the difference on the same tree in Unity. For a colour comparison, match the camera and lighting and keep vertex tint linear.
 
 ## Tutorial 3 · Bring edits across from Studio

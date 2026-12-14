@@ -13,7 +13,7 @@ export function leafRecorder() {
     z = new Vector3()
   const basis = new Matrix4(),
     rotation = new Quaternion()
-  function add(base, direction, side, width, length, kind = 'leaf') {
+  function add(base, direction, side, width, length, kind = 'leaf', id = cursor / stride) {
     if (cursor === rows.length) {
       const next = new Float32Array(rows.length * 2)
       next.set(rows)
@@ -31,7 +31,7 @@ export function leafRecorder() {
     z.normalize()
     x.crossVectors(y, z)
     rotation.setFromRotationMatrix(basis.makeBasis(x, y, z)).normalize()
-    rows[cursor] = cursor / stride
+    rows[cursor] = id
     base.toArray(rows, cursor + 1)
     rotation.toArray(rows, cursor + 4)
     rows[cursor + 8] = width

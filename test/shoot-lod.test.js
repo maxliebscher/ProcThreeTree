@@ -1,0 +1,196 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  createTree,
+  createMeshLOD,
+  planTreeLODs,
+  createTreeRig,
+  getLeafTransforms,
+  rules,
+  ThreeJSTreeGen,
+} from '../src/index.js'
+import { createForestModel } from '../src/forest/model.js'
+import { upgradeTreeToWebGPU } from '../src/webgpu.js'
+import { partKey, hydrate, prepare } from '../editor/parts.js'
+import { leafDocument } from '../editor/leaf-files.js'
+import { gltfGeometry } from '../editor/model-export.js'
+import { shootTile, shootAtlas } from '../src/shoot-atlas.js'
+
+const base = { species: 'Weeping Willow', resolution: 128, seed: 137 }
+const willow = { ...base, shootLOD: true, branches: 6, forks: 4 }
+function checkGeometry(g) {
+  const size = g.attributes.position.count
+  for (const a of Object.values(g.attributes)) {
+    assert.equal(a.count, size)
+    assert.ok(a.array.every(Number.isFinite))
+  }
+  assert.ok(g.index.array.every((i) => i < size))
+  assert.ok(!size || g.index.array.includes(size - 1))
+}
+
+test('existing recipes and custom organs retain the blade layout', () => {
+  assert.deepEqual(rules({ ...base, shootLOD: false }), rules(base))
+  assert.deepEqual(rules({ shootLOD: true }), rules({}))
+  for (const recipe of [{ shape: 'oak' }, { organ: 'cone' }, { leafSource: 'English Oak' }]) {
+    assert.equal(shootAtlas(rules({ ...willow, ...recipe })), false)
+  }
+  const old = rules({ ...willow, shootLOD: false }),
+    active = rules(willow)
+  for (const part of ['geometry', 'leaf']) {
+    assert.notEqual(partKey(part, old), partKey(part, active))
+    assert.equal(partKey(part, active), partKey(part, rules(active)))
+  }
+  assert.equal(partKey('bark', old), partKey('bark', active))
+  const tree = createTree(willow)
+  assert.throws(() => tree.rebuildGeometry({ shootLOD: false }), /Material/)
+  tree.dispose()
+})
+
+test('shoots are budgeted, anchored, deterministic, and share the wind and shadow materials', () => {
+  const ref = createTree(base),
+    tree = createTree({ ...base, shootLOD: true })
+  const [bark, leaf] = tree.children
+  assert.deepEqual(tree.stats, ref.stats)
+  assert.deepEqual(
+    bark.geometry.attributes.position.array,
+    ref.children[0].geometry.attributes.position.array,
+  )
+  const source = leaf.geometry.attributes
+  assert.ok(source.uv.array.every((x) => x >= 0 && x <= 0.5))
+  let original
+  for (const profile of ['game', 'mobile']) {
+    const plan = planTreeLODs(tree, { profile, count: 3, system: 'none' })
+    const native = planTreeLODs(ref, { profile, count: 3, system: 'none' })
+    for (const level of plan.levels) {
+      const lod = createMeshLOD(tree, level.factor)
+      const mesh = lod.children[1],
+        g = mesh.geometry
+      assert.equal(lod.stats.triangles, native.levels[level.level].triangles)
+      assert.equal(
+        lod.stats.triangles,
+        lod.children.reduce((a, m) => a + m.geometry.index.count / 3, 0),
+      )
+      assert.equal(level.triangles, lod.stats.triangles)
+      assert.equal(level.leaves, 760)
+      assert.equal(mesh.material, leaf.material)
+      assert.equal(mesh.customDepthMaterial, leaf.customDepthMaterial)
+      assert.equal(mesh.customDistanceMaterial, leaf.customDistanceMaterial)
+      const frames = getLeafTransforms(lod)
+      assert.equal(frames.length, level.leaves)
+      assert.ok(frames.every((f) => f.kind === 'shoot'))
+      const ids = frames.map((f) => f.id)
+      assert.equal(new Set(ids).size, ids.length)
+      original ??= ids
+      assert.deepEqual(ids, original)
+      const { position, wind, uv } = g.attributes
+      assert.ok(wind.normalized)
+      let shoots = 0
+      for (let i = 0; i < position.count;) {
+        const { id, position: origin } = frames[shoots++]
+        const [u, v, w, h] = shootTile(id)
+        const first = i
+        while (i < position.count && wind.getX(i) === 0) i++
+        assert.ok(i - first === 2 || i - first === 3)
+        for (let k = 0; k < 3; k++) {
+          const mid = (position.getComponent(first, k) + position.getComponent(i - 1, k)) * 0.5
+          if (i - first === 2) assert.ok(Math.abs(mid - origin[k]) < 1e-5)
+          else assert.equal(position.getComponent(first + 1, k), origin[k])
+        }
+        while (i < position.count && wind.getX(i) > 0) i++
+        assert.equal(wind.getX(i - 1), 1)
+        for (let j = first; j < i; j++) {
+          assert.equal(wind.getY(j), wind.getY(first))
+          assert.ok(uv.getX(j) > u && uv.getX(j) < u + w && uv.getY(j) > v && uv.getY(j) < v + h)
+        }
+      }
+      assert.equal(shoots, level.leaves)
+      checkGeometry(g)
+      checkGeometry(lod.children[0].geometry)
+      const exported = gltfGeometry(g)
+      assert.ok(exported.attributes.wind.normalized)
+      exported.dispose()
+      lod.dispose()
+    }
+  }
+  tree.dispose()
+  ref.dispose()
+})
+
+test('the atlas survives filtered minification and worker hydration without a DOM', () => {
+  const recipe = rules(willow)
+  const parts = {}
+  for (const part of ['geometry', 'leaf']) {
+    const { data, buffers } = prepare(part, recipe)
+    parts[part] = hydrate(part, recipe, structuredClone(data, { transfer: buffers }))
+  }
+  const tree = new ThreeJSTreeGen(recipe, parts)
+  const direct = createTree(willow)
+  const mips = tree.maps.leaf.albedo.mipmaps
+  for (let i = 0; i < mips.length; i++) {
+    const { width: n, data } = mips[i]
+    assert.deepEqual(data, direct.maps.leaf.albedo.mipmaps[i].data)
+    if (n < 8) continue
+    let visible = 0
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++)
+        if ((x >= n / 2 || y >= n / 2) && data[4 * (y * n + x) + 3] >= 110) visible++
+    const coverage = visible / (n * n * 0.75)
+    assert.ok(coverage > 0.11 && coverage < 0.31, 'shoot coverage ' + n + ' ' + coverage)
+  }
+  const a = createMeshLOD(tree, 0.075),
+    b = createMeshLOD(direct, 0.075)
+  assert.deepEqual(getLeafTransforms(a), getLeafTransforms(b))
+  for (const [name, attr] of Object.entries(a.children[1].geometry.attributes)) {
+    assert.deepEqual(attr.array, b.children[1].geometry.attributes[name].array)
+  }
+  a.dispose()
+  b.dispose()
+  tree.dispose()
+  direct.dispose()
+})
+
+test('rig weights, forest meshlets and the WebGPU upgrade preserve the shoot graph', () => {
+  const tree = createTree({ ...willow, detail: 'closeup', curveRes: 1.55 })
+  const rig = createTreeRig(tree, { profile: 'mobile', maxBones: 24 })
+  const doc = leafDocument(tree, { profile: 'mobile', count: 3, system: 'depth' })
+  assert.deepEqual(getLeafTransforms(rig), doc.levels[0].leaves)
+  for (const m of rig.children.filter((m) => m.isSkinnedMesh)) {
+    const { skinWeight: w, skinIndex: index } = m.geometry.attributes
+    for (let i = 0; i < w.count; i++) {
+      assert.ok(Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1) < 1e-5)
+      assert.ok(index.getX(i) < m.skeleton.bones.length)
+    }
+  }
+  rig.dispose()
+  upgradeTreeToWebGPU(tree, { meshlet: true })
+  const reduced = createMeshLOD(tree, 0.028)
+  assert.deepEqual(getLeafTransforms(reduced), doc.levels[0].leaves)
+  checkGeometry(reduced.children[1].geometry)
+  reduced.dispose()
+  tree.dispose()
+  const forest = createForestModel(willow, { detail: 0.028, resolution: 128 })
+  assert.ok(forest.children[1].geometry.meshlets)
+  assert.equal(getLeafTransforms(forest)[0].kind, 'shoot')
+  forest.dispose()
+})
+
+test('sparse canopies, changing seasons and bare wood stay finite', () => {
+  for (const recipe of [
+    { density: 0.1 },
+    { growth: { age: 6 } },
+    { habit: 'uprooted' },
+    { habit: 'storm' },
+    { habit: 'winter' },
+    { surfaceRoots: 0.82, deadStubs: { amount: 0.32 } },
+  ]) {
+    const tree = createTree({ ...willow, ...recipe })
+    for (const factor of [0.2, 0.075, 0.019, 0.0035, 0.0001]) {
+      const group = createMeshLOD(tree, factor)
+      for (const m of group.children) checkGeometry(m.geometry)
+      assert.equal(getLeafTransforms(group).length, group.stats.leaves)
+      if (recipe.habit === 'winter') assert.equal(group.stats.leaves, 0)
+      group.dispose()
+    }
+    tree.dispose()
+  }
+})

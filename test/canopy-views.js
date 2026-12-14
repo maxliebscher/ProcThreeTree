@@ -20,7 +20,7 @@ function compare(a, b) {
 }
 
 // Orthographic colour-pass diagnostic, excluding the final impostor.
-async function renderCases(cases) {
+async function renderCases(cases, profiles) {
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: false })
   const gl = renderer.getContext()
   const scene = new T.Scene()
@@ -63,12 +63,12 @@ async function renderCases(cases) {
       far: 10 * radius,
     })
     camera.updateProjectionMatrix()
-    for (const profile of ['game', 'mobile']) {
+    for (const profile of profiles) {
       const plan = planTreeLODs(tree, { profile, count: 3, system: 'depth' })
       const levels = plan.levels.filter((l) => !l.impostor)
       if (levels.length !== 3) throw Error('Expected three mesh levels')
       const mesh = levels.map((l) => {
-        const m = createMeshLOD(tree, l.factor)
+        const m = l.factor === 1 ? tree : createMeshLOD(tree, l.factor)
         const actual = m.children.reduce((sum, c) => sum + c.geometry.index.count / 3, 0)
         if (actual !== l.triangles || actual !== m.stats.triangles)
           throw Error('Triangle budget mismatch')
@@ -117,7 +117,7 @@ async function renderCases(cases) {
           views,
         })
       }
-      for (const m of mesh) m.dispose()
+      for (const m of mesh) if (m !== tree) m.dispose()
     }
     tree.dispose()
     await fetch('/progress', { method: 'POST', body: ['Checked', species, seed, variant].join(' ') })
@@ -148,9 +148,9 @@ export function summary(observations) {
   }
 }
 
-export async function measure(cases, check) {
+export async function measure(cases, check, profiles = ['game', 'mobile']) {
   try {
-    const rows = await renderCases(cases)
+    const rows = await renderCases(cases, profiles)
     const result = summary(rows)
     await fetch('/progress', { method: 'POST', body: JSON.stringify(result) })
     check?.(rows, result)

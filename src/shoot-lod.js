@@ -1,0 +1,208 @@
+import { Vector3 } from 'three'
+import { leafRecorder } from './leaf-transforms.js'
+import { shootAtlas, shootTile, shootAngle } from './shoot-atlas.js'
+
+// The growth pass emits the leaves of each spray consecutively. Reuse
+// the same number of quads as the standard blade thinning at this factor.
+export function planShoots(tree, factor) {
+  if (!shootAtlas(tree.recipe) || factor > 0.12 || !tree.stats.leaves) return
+  const { rigLinks } = tree.children[1].geometry
+  const { lodGrids } = tree.children[0].geometry
+  const keep = factor ** 0.65 * 1.3
+  let count = 0,
+    budget = 0
+  for (let i = 0; i < tree.stats.leaves; i++) {
+    const id = rigLinks[2 * i]
+    if (lodGrids[3 * id + 2] !== 3) return
+    if (!i || id !== rigLinks[2 * i - 2]) count++
+    if ((i * 0.61803398875) % 1 < keep) budget++
+  }
+  return { count: Math.min(count, budget), budget }
+}
+
+// Reconstruct the centreline through the rings actually kept by grids().
+// A fork starts at its parent's reduced centreline, keeping its tip in
+// place. This applies recursively, including twigs below the wood cutoff.
+export function shootPaths(wood, plan) {
+  const pos = wood.attributes.position,
+    links = wood.rigLinks
+  const paths = [],
+    point = new Vector3()
+  function record(id, start, rows, cols, h, level) {
+    const rings = []
+    for (let i = 0; i <= (h || rows); i++) {
+      const row = h ? Math.round((i * rows) / h) : i
+      const center = new Vector3()
+      for (let j = 0; j < cols; j++)
+        center.add(point.fromBufferAttribute(pos, start + row * (cols + 1) + j))
+      rings.push(center.divideScalar(cols))
+    }
+    const parent = links[3 * id]
+    const path = {
+      rings,
+      parent,
+      start,
+      rows,
+      cols,
+      extra: links[3 * id + 2],
+      span: rings[0].distanceTo(rings.at(-1)),
+    }
+    paths[id] = path
+    if (level < 2 || parent < 0 || parent >= id) return
+    const host = paths[parent],
+      t = links[3 * id + 1]
+    // Grown t excludes the collar rings preceding the branch axis.
+    const u = host.extra + (host.rows - host.extra) * t
+    const last = host.rings.length - 1
+    let k = Math.min(last - 1, Math.floor((u * last) / host.rows))
+    const row = (i) => Math.round((i * host.rows) / last)
+    if (k > 0 && row(k) > u) k--
+    else if (k < last - 1 && row(k + 1) < u) k++
+    const shift = host.rings[k]
+      .clone()
+      .lerp(host.rings[k + 1], (u - row(k)) / (row(k + 1) - row(k)))
+      .sub(rings[0])
+    for (let i = 0; i < rings.length; i++) rings[i].addScaledVector(shift, 1 - i / (rings.length - 1))
+    return shift
+  }
+  return { plan, paths, record }
+}
+
+function distribute({ paths, plan }, links) {
+  const rows = []
+  for (let i = 0; i < links.length; i += 2) {
+    const id = links[i]
+    if (i && id === links[i - 2]) continue
+    const path = paths[id]
+    const length = path.rings[0].distanceTo(path.rings.at(-1))
+    let end = i + 2
+    while (links[end] === id) end += 2
+    rows.push({ id, path, length, first: i / 2, count: (end - i) / 2 })
+  }
+  const { budget, count } = plan
+  if (rows.length > count) {
+    // When even one quad per shoot exceeds the budget, keep each fork's
+    // longest spray first. Further omissions are nested across levels.
+    const rank = new Map()
+    rows.sort((a, b) => b.path.span - a.path.span || a.id - b.id)
+    for (const s of rows) {
+      s.rank = rank.get(s.path.parent) ?? 0
+      rank.set(s.path.parent, s.rank + 1)
+    }
+    rows.sort((a, b) => a.rank - b.rank || b.path.span - a.path.span || a.id - b.id)
+    for (const s of rows.slice(count)) {
+      const retained = rank.get(s.path.parent)
+      rank.set(s.path.parent, retained - 1)
+    }
+    const totals = new Map()
+    for (const s of rows) totals.set(s.path.parent, (totals.get(s.path.parent) ?? 0) + 1)
+    rows.length = count
+    for (const s of rows)
+      s.cover = Math.min(1.7, (totals.get(s.path.parent) / rank.get(s.path.parent)) ** 0.61)
+    rows.sort((a, b) => a.id - b.id)
+  }
+  // Diffuse rounding error along the crown. Fold the two flanks around a
+  // shared ridge where the budget allows a second column.
+  const extent = rows.reduce((sum, s) => sum + s.length, 0)
+  let target = 0,
+    used = 0,
+    vertices = 0
+  for (let i = 0; i < count; i++) {
+    const s = rows[i]
+    target += (budget - count) * (extent ? s.length / extent : 1 / count)
+    let quads = 1 + Math.round(target) - used
+    if (quads >= 5 && quads % 2 && i < count - 1) quads--
+    used += quads - 1
+    s.w = quads >= 4 && quads % 2 === 0 ? 2 : 1
+    s.h = quads / s.w
+    vertices += (s.h + 1) * (s.w + 1)
+  }
+  return { rows, vertices }
+}
+
+export function buildShoots(tree, layout, writer) {
+  const [wood, crown] = tree.children.map((m) => m.geometry)
+  const { rows, vertices } = distribute(layout, crown.rigLinks)
+  const { g } = writer(crown, { vertices, triangles: 2 * layout.plan.budget })
+  const src = crown.attributes,
+    dst = g.attributes
+  const indices = g.index.array
+  const frames = leafRecorder()
+  const stride = crown.userData.bladeStride ?? src.position.count / tree.stats.leaves
+  const scale = tree.parameters.height / 11
+  const span = 0.76 * scale * (tree.parameters.leafSize / 0.21) ** 0.68
+  const point = new Vector3(),
+    pivot = new Vector3(),
+    side = new Vector3(),
+    fold = new Vector3(),
+    normal = new Vector3(),
+    dir = new Vector3()
+  let vertex = 0,
+    cursor = 0
+  for (const { id, path, length, first, count, w, h, cover = 1 } of rows) {
+    const { rings } = path
+    const width =
+      span *
+      (1 + 0.26 * Math.sin(id * 135.393)) *
+      Math.max(0.3, length / (3 * scale)) ** -0.17 *
+      Math.min(1.43, (count / 35) ** 0.46) *
+      cover
+    const [u, v, du, dv] = shootTile(id)
+    const phase = shootAngle(id, 0)
+    const seed = Math.imul(id + 1, 0x9e3779b1) ^ Math.imul(tree.recipe.seed, 0x27d4eb2d)
+    dir.subVectors(rings.at(-1), rings[0]).normalize()
+    for (let j = 0; j <= h; j++) {
+      const t = j / h,
+        at = t * (rings.length - 1)
+      const k = Math.min(rings.length - 2, Math.floor(at))
+      const center = pivot.copy(rings[k]).lerp(rings[k + 1], at - k)
+      // Side growth and the weight of the tip pull the rachis into a bow.
+      center.x += Math.sin(phase) * width * 0.123 * Math.sin(Math.PI * t)
+      center.z += Math.cos(phase) * width * 0.123 * Math.sin(Math.PI * t)
+      const spin = shootAngle(id, t)
+      side.set(Math.cos(spin), 0.32 * Math.sin(id * 0.23) * t, Math.sin(spin))
+      side.addScaledVector(dir, -side.dot(dir)).normalize()
+      fold.crossVectors(side, dir)
+      if (!j) frames.add(center, dir, side, width, length, 'shoot', id)
+      const pick = (first + Math.round(t * (count - 1))) * stride + 1
+      const tint = 1.28 + 0.28 * Math.cos(id * 17) + 0.33 * t
+      const bone = path.start + Math.round(t * path.rows) * (path.cols + 1)
+      for (let x = 0; x <= w; x++) {
+        const f = x / w,
+          i = vertex++
+        point.copy(center).addScaledVector(side, (f - 0.5) * width * (1 - 0.31 * t))
+        if (w === 2 && x !== 1)
+          point.addScaledVector(fold, width * (0.076 + 0.067 * Math.sin(id + t * 3)))
+        normal
+          .fromBufferAttribute(src.normal, pick)
+          .addScaledVector(side, (f - 0.5) * 0.44)
+          .normalize()
+        dst.position.setXYZ(i, point.x, point.y, point.z)
+        dst.normal.setXYZ(i, normal.x, normal.y, normal.z)
+        dst.color.setXYZ(
+          i,
+          src.color.getX(pick) * tint,
+          src.color.getY(pick) * tint,
+          src.color.getZ(pick) * tint,
+        )
+        dst.uv.setXY(i, u + du * (0.02 + 0.96 * f), v + dv * (0.002 + 0.996 * t))
+        dst.wind.setXYZW(i, t, (seed >>> 24) / 255, ((seed >>> 12) & 255) / 255, Math.min(1, length))
+        if (dst.skinIndex) {
+          dst.skinIndex.copyAt(i, wood.attributes.skinIndex, bone)
+          dst.skinWeight.copyAt(i, wood.attributes.skinWeight, bone)
+        }
+        if (x && j) {
+          const a = i - w - 2
+          indices[cursor++] = a
+          indices[cursor++] = a + 1
+          indices[cursor++] = i
+          indices[cursor++] = a
+          indices[cursor++] = i
+          indices[cursor++] = i - 1
+        }
+      }
+    }
+  }
+  g.leafFrames = frames.finish()
+  return { g }
+}

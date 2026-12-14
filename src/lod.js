@@ -1,3 +1,5 @@
+import { shootAtlas } from './shoot-atlas.js'
+import { planShoots, shootPaths, buildShoots } from './shoot-lod.js'
 import { shadeGeometry } from './shader/bake.js'
 import { mountPoint } from './attachments.js'
 import { sortLeafDraw } from './leaf-opacity.js'
@@ -40,12 +42,12 @@ function shootAnchors(wood, crown) {
 
 // Walk the growth grids twice. The planning pass counts exact triangles without
 // allocating geometry. The second pass copies just the retained vertices.
-function grids(tree, factor, emit, emitLeaf) {
+function grids(tree, factor, emit, emitLeaf, paths) {
   let triangles = 0,
     vertices = 0,
     leaves = 0
-  function grid(start, rows, cols, h, w, scale = 1, support, translation, cap) {
-    emit?.(start, rows, cols, h, w, scale, support, translation, cap)
+  function grid(start, rows, cols, h, w, scale = 1, support, translation, cap, shift) {
+    emit?.(start, rows, cols, h, w, scale, support, translation, cap, shift)
     vertices += (h + 1) * (w + 1)
     triangles += 2 * h * w + (cap ? w - 2 : 0)
   }
@@ -99,11 +101,15 @@ function grids(tree, factor, emit, emitLeaf) {
       }
       if (supports && level === 1) supports[i / 3] = { h, w }
       if (anchors) anchors.paths[i / 3] = { start, rows, cols, h }
-      grid(start, rows, cols, h, w, 1, undefined, undefined, tipCaps?.[i / 3])
-    }
+      const shift = paths?.record(i / 3, start, rows, cols, h, level)
+      grid(start, rows, cols, h, w, 1, undefined, undefined, tipCaps?.[i / 3], shift)
+    } else paths?.record(i / 3, start, rows, cols, 0, level)
     start += (rows + 1) * (cols + 1)
   }
   const bark = { triangles, vertices }
+  const shoots = paths?.plan ?? planShoots(tree, factor)
+  if (shoots)
+    return { bark, shoots, stats: { triangles: triangles + 2 * shoots.budget, leaves: shoots.count } }
   vertices = triangles = 0
   const total =
     isPatchMesh(tree.recipe) && tree.stats.leaves ? cardLayouts[tree.recipe.planes] : tree.stats.leaves
@@ -157,7 +163,7 @@ function grids(tree, factor, emit, emitLeaf) {
     const w = fan ? Math.max(6, Math.round(cols * step)) : factor > 0.35 ? 2 : 1
     // Compensate projected area as sprays are thinned. Limit enlargement
     // at the last two levels to keep individual cards inside the crown.
-    const scale = Math.min(rosette ? 1.24 : 2.52, keep ** -0.43)
+    const scale = Math.min(rosette ? 1.24 : 2.52, keep ** (shootAtlas(tree.recipe) ? -0.51 : -0.43))
     for (let i = 0; i < total; i++) {
       // Nested subsets preserve both seed layout and atlas quadrant choices.
       const sample = paired ? Math.floor(i / 2) : i
@@ -207,7 +213,7 @@ function writer(source, counts, stone = false) {
   g.setIndex(new T.BufferAttribute(idx, 1))
   let cursor = 0,
     vertex = 0
-  function write(start, rows, cols, h, w, scale, support, translation, cap) {
+  function write(start, rows, cols, h, w, scale, support, translation, cap, shift) {
     const anchor = (start + 1) * 3
     for (let y = 0; y <= h; y++) {
       const row = start + (stone ? gridIndex(y, rows, h) : Math.round((y * rows) / h)) * (cols + 1)
@@ -218,6 +224,7 @@ function writer(source, counts, stone = false) {
           const [input, output, n] = attr[j]
           for (let k = 0; k < n; k++) output[id * n + k] = input[pick * n + k]
         }
+        if (shift) for (let k = 0; k < 3; k++) pos[id * 3 + k] += shift.getComponent(k) * (1 - y / h)
         if (translation) for (let k = 0; k < 3; k++) pos[id * 3 + k] += translation.getComponent(k)
         if (scale !== 1 || support)
           for (let k = 0; k < 3; k++) {
@@ -260,10 +267,18 @@ export function createMeshLOD(tree, factor) {
   const cards = isPatchMesh(tree.recipe) ? cardGeometry(tree.recipe) : null
   if (cards && tree.recipe.shader) shadeGeometry(tree.recipe.shader, cards)
   if (cards) leafWind(cards.foliage, cards.leaves, tree.recipe)
-  const leaf = writer(cards?.foliage ?? tree.children[1].geometry, counts.leaf)
-  const frames = tree.children[1].geometry.leafFrames
-  const emitLeaf = frames && reducedLeafWriter(frames, leaf.g, counts.stats.leaves)
-  grids(tree, factor, (...args) => (bark.full() ? leaf : bark).write(...args), emitLeaf)
+  const crown = cards?.foliage ?? tree.children[1].geometry
+  let leaf
+  if (counts.shoots) {
+    const paths = shootPaths(tree.children[0].geometry, counts.shoots)
+    grids(tree, factor, bark.write, null, paths)
+    leaf = buildShoots(tree, paths, writer)
+  } else {
+    leaf = writer(crown, counts.leaf)
+    const frames = tree.children[1].geometry.leafFrames
+    const emitLeaf = frames && reducedLeafWriter(frames, leaf.g, counts.stats.leaves)
+    grids(tree, factor, (...args) => (bark.full() ? leaf : bark).write(...args), emitLeaf)
+  }
   cards?.foliage.dispose()
   cards?.wood.dispose()
   const group = new T.Group()

@@ -8,6 +8,7 @@ import { paintNature } from './nature/texture.js'
 import { paintStone } from './rocks/material.js'
 import { growthParameters } from './growth.js'
 import { foliageMips } from './foliage-mips.js'
+import { shootAtlas, packShoots } from './shoot-atlas.js'
 import { flowerSurface } from './plants/flower-surface.js'
 import { isCard, isTreeMesh, floweringShape, fruitShape, shrubs } from './plants/catalog.js'
 import { paintCover } from './plants/paint.js'
@@ -89,6 +90,10 @@ export function generateMaps(input = {}, kind = 'bark') {
     }
   }
   if (p.shader) shadeMaps(p.shader, wood ? 'bark' : 'leaf', { albedo, normal, orm, n })
+  if (!wood && shootAtlas(p)) {
+    const tiles = packShoots(p, n, albedo, normal, orm)
+    return createMaps({ albedo, normal, orm, mips: foliageMips(albedo, n, tiles) }, n, kind)
+  }
   return createMaps({ albedo, normal, orm }, n, p.asset === 'rock' ? 'stone' : kind)
 }
 // Compare the height with the surrounding surface at three physical scales.

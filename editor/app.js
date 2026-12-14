@@ -44,6 +44,7 @@ import {
 } from './projects.js'
 import { projectsPanel } from './recovery.js'
 import { epiphytePanel, epiphytesFromURL } from './epiphytes.js'
+import { shootAtlas } from '../src/shoot-atlas.js'
 import { deadStubPanel, deadStubsFromURL, supportsDeadStubs } from './dead-stubs.js'
 import { growthPanel, growthFromURL } from './growth.js'
 import {
@@ -1654,6 +1655,24 @@ function inspector() {
     if (recipe.leafOpacity != null) field(leaves, 'Leaf opacity', 'leafOpacity', 1, '%')
     field(leaves, 'Leaf scale', 'leafSize', 0.01)
     field(leaves, 'Droop', 'droop')
+    if (recipe.species === 'Weeping Willow') {
+      const enabled = shootAtlas({ ...recipe, shootLOD: true })
+      root.insertAdjacentHTML(
+        'beforeend',
+        `<section class="growth"><button class="growthToggle" id="shootLOD" role="switch" aria-checked="${!!recipe.shootLOD}" ${enabled ? '' : 'disabled'}>${svg('Leaf')}Hanging shoot LODs<span></span></button></section>`,
+      )
+      const toggle = $('shootLOD')
+      toggle.title = enabled
+        ? 'Group leaves on each willow stem at game and mobile detail'
+        : 'Select a native willow without pollarding, branch sketches, custom organs or epiphytes'
+      toggle.onclick = () => {
+        record()
+        if (recipe.shootLOD) delete recipe.shootLOD
+        else recipe.shootLOD = true
+        toggle.setAttribute('aria-checked', String(!!recipe.shootLOD))
+        rebuild()
+      }
+    }
     if (kind === 'tree') {
       const rebuildSoon = (done) => {
         clearTimeout(pending)
@@ -2264,6 +2283,7 @@ recipe = rules({
   growth: growthFromURL(params),
   epiphytes: epiphytesFromURL(params),
   deadStubs: deadStubsFromURL(params),
+  shootLOD: params.get('shootLOD') === '1',
   ...variantRecipe(initialItem, $('plantVariant').value),
   ...(params.get('view') !== 'forest' && /^\d{1,6}$/.test(requestedSeed)
     ? { seed: Number(requestedSeed) }
@@ -2518,6 +2538,7 @@ connectStudio({
           key !== 'growth' &&
           key !== 'epiphytes' &&
           key !== 'deadStubs' &&
+          !(key === 'shootLOD' && patch[key] === false && recipe.species === 'Weeping Willow') &&
           String(next[key]).toLowerCase() !== String(patch[key]).toLowerCase()
         )
           throw RangeError('Unsupported value for ' + key)

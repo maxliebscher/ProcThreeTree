@@ -1,3 +1,4 @@
+import { shootAtlas } from '../src/shoot-atlas.js'
 import { shaderKey, shaderSize } from '../src/shader/schema.js'
 import { geometryKeys, leafMapKeys, barkMapKeys } from '../src/designer.js'
 import { conditionMaterial } from '../src/conditions.js'
@@ -93,6 +94,9 @@ function sourceKey(part, recipe) {
     (part === 'geometry' && recipe.growth ? '|' + JSON.stringify(recipe.growth) : '') +
     (recipe.epiphytes && part !== 'bark'
       ? '|mounts' + (part === 'geometry' ? JSON.stringify(recipe.epiphytes) : '')
+      : '') +
+    (recipe.shootLOD && part !== 'bark'
+      ? '|shoots:' + shootAtlas(recipe) + (part === 'leaf' ? recipe.bark : '')
       : '') +
     (recipe.deadStubs && part === 'geometry' ? '|stubs' + JSON.stringify(recipe.deadStubs) : '')
   )
