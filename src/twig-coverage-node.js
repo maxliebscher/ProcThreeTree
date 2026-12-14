@@ -6,7 +6,6 @@ import {
   cameraProjectionMatrix,
   clamp,
   cross,
-  dot,
   length,
   max,
   min,
@@ -47,8 +46,13 @@ export function twigCoverageNode(material) {
       const t = axis.xy.sub(projected.mul(axis.w)).mul(viewportSize).toVar()
       If(length(t).greaterThan(0.000001).and(centre.w.greaterThan(0.001)), () => {
         const side = vec2(t.y.negate(), t.x).div(length(t))
-        const px = delta.xy.sub(projected.mul(delta.w)).mul(viewportSize).mul(0.5).div(centre.w)
-        const w = abs(dot(side, px)).toVar()
+        const radius = length(matrix.mul(vec4(edge.xyz, 0)).xyz)
+        const w = radius
+          .mul(cameraProjectionMatrix[1][1])
+          .mul(viewportSize.y)
+          .mul(0.33)
+          .div(centre.w)
+          .toVar()
         w.mulAssign(w.mul(5).add(1).reciprocal().mul(0.24).add(1))
         const extent = w.add(0.8).mul(edge.w)
         clip.assign(

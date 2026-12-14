@@ -186,7 +186,7 @@ function growBase(recipe) {
   if (isCard(recipe.species)) return cardGeometry(recipe)
   const p = specimen(growthParameters(recipe))
   const open = p.openGrown && openCrown(p, random(p.seed + 15313))
-  const bareShoots = shootAtlas(p) && !p.density
+  const bareShoots = !p.density && (shootAtlas(p) || sprayAtlas(p))
   const drawnTrunk = p.branchSketch?.trunk
   if (drawnTrunk) p.radius *= drawnTrunk.width
   const sketchAxes = p.branchSketch ? [] : null

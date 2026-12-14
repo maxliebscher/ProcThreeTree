@@ -1,4 +1,5 @@
 import { supportsOpenCrown } from './open-grown.js'
+import { sprayAtlas } from './broadleaf-sprays.js'
 import { shootAtlas } from './shoot-atlas.js'
 import { planShoots, shootPaths, buildShoots, twigEdges, bendTest, winterBundles } from './shoot-lod.js'
 import { shadeGeometry } from './shader/bake.js'
@@ -75,9 +76,12 @@ function grids(tree, factor, emit, emitLeaf, paths) {
   const step = Math.sqrt(factor)
   const distant = factor < 0.03
   // Two segments turn the crooked Polylepis forks into straight poles.
-  const bare = shootAtlas(tree.recipe) && !tree.stats.leaves
+  const bare = !tree.stats.leaves && (shootAtlas(tree.recipe) || sprayAtlas(tree.recipe))
   const forkRows = tree.recipe.species?.startsWith('Polylepis') ? 6 : distant ? 2 : 3
-  const keepBend = bare && factor < 0.03 ? bendTest(tree, factor) : null
+  // A willow's longest stem carries the distant outline. Use the same
+  // curve for it at each level, bending its shorter neighbours freely.
+  const pendulous = bare && shootAtlas(tree.recipe)
+  const keepBend = bare && factor <= 0.12 ? bendTest(tree, pendulous ? 0.012 : factor) : null
   const bundles = bare && factor <= 0.12 ? winterBundles(tree, factor) : null
   const open = tree.recipe.openGrown && supportsOpenCrown(tree.recipe)
   const minRows = bare ? [9, 7, 3, 2] : open ? [10, 7, distant ? 2 : 3] : [distant ? 5 : 9, forkRows]
@@ -90,7 +94,7 @@ function grids(tree, factor, emit, emitLeaf, paths) {
     // Fine shoots disappear first. Preserve the main branch skeleton and
     // continue walking the original grid offsets even for omitted twigs.
     const host = hosts.has(i / 3)
-    const bundle = bundles?.get(i) ?? 1
+    const bundle = bundles?.scale.get(i) ?? 1
     const scar = i / 3 >= (userData?.scarStart ?? Infinity)
     if ((!distant || level < 3 || host || bare) && bundle && (!scar || factor >= 0.12 || host)) {
       // The six rock charts share edges even where a row meets a column.
@@ -111,8 +115,11 @@ function grids(tree, factor, emit, emitLeaf, paths) {
         rigLinks[i] >= 0 &&
         ((level === 3 && factor <= 0.12) || (level === 2 && factor < 0.03)) &&
         i / 3 < (userData.stubStart ?? Infinity)
-      if (ribbon && level === 3 && !distant) h = Math.min(2, rows)
-      if (ribbon && level === 3 && keepBend && !keepBend(start, rows, cols)) h = 1
+      if (ribbon && level === 3) {
+        const measured = pendulous ? bundles.leading.has(i) : distant
+        const fixed = pendulous ? 4 : factor >= 0.065 ? 3 : 2
+        h = Math.min(rows, measured ? keepBend(start, rows, cols) : fixed)
+      }
       if (ribbon) w = 1
       if (supports && level === 1) supports[i / 3] = { h, w }
       if (anchors) anchors.paths[i / 3] = { start, rows, cols, h }
@@ -314,7 +321,7 @@ export function createMeshLOD(tree, factor) {
     const frames = tree.children[1].geometry.leafFrames
     const emitLeaf = frames && reducedLeafWriter(frames, leaf.g, counts.stats.leaves)
     const paths =
-      (shootAtlas(tree.recipe) && !tree.stats.leaves) ||
+      (!tree.stats.leaves && (shootAtlas(tree.recipe) || sprayAtlas(tree.recipe))) ||
       (tree.recipe.openGrown && supportsOpenCrown(tree.recipe))
         ? shootPaths(tree.children[0].geometry)
         : null

@@ -316,7 +316,8 @@ export function createWebGPUTreeMaterial(
   }
 
   if (windNode) material.positionNode = windNode
-  if (!isLeaf && source.alphaToCoverage && recipe.shootLOD) twigCoverageNode(material)
+  if (!isLeaf && source.alphaToCoverage && (recipe.shootLOD || recipe.sprayLOD))
+    twigCoverageNode(material)
   return material
 }
 

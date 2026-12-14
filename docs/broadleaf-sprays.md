@@ -13,3 +13,9 @@ All meshes share the same two materials and texture sizes. The first atlas quadr
 For mesh factors above 0.12 the source layout is preserved. At 0.12 and below the arrangement can contain both leaves and shoots. `getLeafTransforms` identifies the individual leaves by their original IDs. Shoot IDs are the woody path IDs plus the original number of leaves. IDs are local to this tree. `stats.leaves` counts both kinds of placement. The geometry contains different grid sizes. A consumer that assumes four vertices per visible leaf must use the index buffer or the transform API.
 
 Run `node test/broadleaf-sprays.test.js` for the CPU paths and `ENTRY=test/canopy-broadleaves.js node test/gpu.js` for 384 paired orthographic views. The latter covers the three mesh profiles. It does not evaluate the last impostor switch or seasonal transitions.
+
+## Bare crowns
+
+With `sprayLOD` enabled, a dormant branch retains fine woody tips through the same rendering path as the willow. The longest shoots of each fork carry a share of the thinner twigs at distance. Across a small change of viewing angle a physical branch keeps its width. On multisampled targets both the WebGL and TSL edge shaders use the radius in view space and the projected tangent. The camera-independent mesh is also used for shadows and interchange.
+
+The added winter silhouette costs extra geometry in distant meshes compared with deleting the final branch tier. Factor, curvature and branch count determine this cost. Check `planTreeLODs` before allocating a forest. Run `ENTRY=test/canopy-winter-broadleaves.js node test/gpu.js` to compare the two mesh switches in both game profiles.

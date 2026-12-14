@@ -176,7 +176,7 @@ export class ThreeJSTreeGen extends T.Group {
         alphaTest: isLeaf ? 0.43 : 0,
         vertexColors: true,
       })
-      const antialiasTwigs = !isLeaf && shootAtlas(p)
+      const antialiasTwigs = !isLeaf && (shootAtlas(p) || sprayAtlas(p))
       if (antialiasTwigs) {
         material.alphaToCoverage = !leaves
         material.defaultAttributeValues = { twigEdge: [0, 0, 0, 0] }
@@ -243,7 +243,7 @@ export class ThreeJSTreeGen extends T.Group {
         material.needsUpdate = true
       }
     }
-    if (shootAtlas(recipe)) {
+    if (shootAtlas(recipe) || sprayAtlas(recipe)) {
       const bark = this.children[0].material
       const bare = !this.children[1].geometry.index.count
       if (bark.alphaToCoverage !== bare) {

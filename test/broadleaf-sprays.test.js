@@ -157,3 +157,54 @@ test('sparse and dormant trees have valid draw ranges', () => {
     tree.dispose()
   }
 })
+
+test('winter fans retain attachment ribbons and count only the wood they draw', () => {
+  for (const [species, seed] of [
+    ['Silver Birch', 6132],
+    ['English Oak', 413],
+    ['Field Maple', 86061],
+  ]) {
+    const tree = createTree({
+      species,
+      seed,
+      resolution: 128,
+      sprayLOD: true,
+      habit: 'winter',
+      openGrown: true,
+    })
+    assert.ok(tree.children[0].material.alphaToCoverage)
+    assert.ok(!tree.children[0].geometry.attributes.twigEdge)
+    const old = createTree({ ...tree.recipe, sprayLOD: false })
+    for (const profile of ['game', 'mobile']) {
+      const plan = planTreeLODs(tree, { profile, count: 3, system: 'none' })
+      let last = Infinity
+      for (const level of plan.levels) {
+        const lod = createMeshLOD(tree, level.factor)
+        check(lod)
+        assert.equal(lod.stats.leaves, 0)
+        assert.equal(lod.stats.triangles, level.triangles)
+        assert.ok(level.triangles < last)
+        last = level.triangles
+        const { twigEdge: e } = lod.children[0].geometry.attributes
+        let pairs = 0
+        for (let i = 0; i < e.count; i++) {
+          if (!e.getW(i)) continue
+          assert.equal(e.getW(i), -1)
+          assert.equal(e.getW(i + 1), 1)
+          for (let k = 0; k < 3; k++)
+            assert.ok(Math.abs(e.getComponent(i, k) + e.getComponent(i + 1, k)) < 1e-6)
+          i++
+          pairs++
+        }
+        assert.ok(pairs > tree.recipe.forks * tree.recipe.branches)
+        lod.dispose()
+      }
+      assert.ok(last < 5700)
+    }
+    const legacy = createMeshLOD(old, 0.012)
+    assert.ok(!legacy.children[0].geometry.hasAttribute('twigEdge'))
+    legacy.dispose()
+    old.dispose()
+    tree.dispose()
+  }
+})

@@ -20,7 +20,9 @@ const expand = /* glsl */ `
     if (length(t) > .000001 && centre.w > .001) {
       vec2 side = normalize(vec2(-t.y, t.x));
       float scale = .5 * tgViewport.w * projectionMatrix[1][1] / centre.w;
-      float w = abs(dot(side, delta.xy - slope * delta.z)) * scale;
+      // A round twig retains its radius when the supporting strip
+      // turns edge-on. Undo the strip's foreshortening compensation.
+      float w = length(delta) * 0.66 * scale;
       // Recover coverage lost when the sample mask rounds very thin tips to zero.
       w *= 1. + .24 / (1. + 5. * w);
       float edge = twigEdge.w * (w + .8);

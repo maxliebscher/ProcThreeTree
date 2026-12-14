@@ -287,6 +287,8 @@ export function twigEdges(tree, { rings, rows, start, cols }, id, bundle) {
   const p = tree.children[0].geometry.attributes.position
   const h = rings.length - 1
   const theta = shootAngle(id, 0)
+  const secondary = tree.children[0].geometry.lodGrids[id * 3 + 2] === 2
+  const radiusScale = secondary && sprayAtlas(tree.recipe) ? 0.795 : h === 1 ? 0.71 : 0.68
   return rings.map((center, i) => {
     const dir = rings[Math.min(h, i + 1)]
       .clone()
@@ -299,7 +301,7 @@ export function twigEdges(tree, { rings, rows, start, cols }, id, bundle) {
     const width = new Vector3()
       .fromBufferAttribute(p, a)
       .distanceTo(new Vector3().fromBufferAttribute(p, a + Math.round(cols * 0.5)))
-    const radius = (h === 1 ? 0.71 : 0.68) * width * bundle
+    const radius = radiusScale * width * bundle
     return {
       points: [-1, 1].map((s) => center.clone().addScaledVector(side, s * radius)),
       normals: [-1, 1].map((s) =>
@@ -317,6 +319,10 @@ export function twigEdges(tree, { rings, rows, start, cols }, id, bundle) {
 export function bendTest(tree, factor) {
   const pos = tree.children[0].geometry.attributes.position
   const tolerance = (tree.parameters.height * 0.0006) / Math.sqrt(factor)
+  const pendant = shootAtlas(tree.recipe)
+  const middle = new Vector3(),
+    quarter = new Vector3(),
+    elbow = new Vector3()
   const base = new Vector3(),
     tip = new Vector3(),
     point = new Vector3(),
@@ -330,11 +336,33 @@ export function bendTest(tree, factor) {
     ring(base, start, cols)
     ring(tip, start + rows * (cols + 1), cols)
     ring(point, start + Math.round(0.5 * rows) * (cols + 1), cols)
+    if (pendant && rows >= 4) {
+      // Preserve the outer elbow of a long switch. At game distances
+      // its displacement can exceed the width of the whole twig.
+      middle.copy(point)
+      const error = (t, a, b) => {
+        ring(quarter, start + Math.round(t * rows) * (cols + 1), cols)
+        elbow.subVectors(b, a)
+        quarter.sub(a)
+        const f = Math.max(0, Math.min(1, quarter.dot(elbow) / (elbow.lengthSq() || 1)))
+        return quarter.addScaledVector(elbow, -f).length()
+      }
+      if (Math.max(error(0.25, base, middle), error(0.75, middle, tip)) > 2.62 * tolerance) return 4
+    }
     tip.sub(base)
     point.sub(base)
     const t = Math.max(0, Math.min(1, point.dot(tip) / (tip.lengthSq() || 1)))
-    return point.addScaledVector(tip, -t).lengthSq() > tolerance * tolerance
+    return point.addScaledVector(tip, -t).lengthSq() > tolerance * tolerance ? 2 : 1
   }
+}
+
+// Denser broadleaf forks carry more short shoots than the willow.
+function winterLimit(broad, factor) {
+  if (!broad) return factor < 0.016 ? 1 : factor < 0.065 ? 2 : 4
+  if (factor < 0.009) return 2
+  if (factor < 0.016) return 3
+  if (factor < 0.03) return 4
+  return factor < 0.065 ? 6 : 10
 }
 
 // Treat neighbouring bare stems as a bundle. At low pixel density the
@@ -344,7 +372,8 @@ export function winterBundles(tree, factor) {
   const wood = tree.children[0].geometry
   const p = wood.attributes.position
   const groups = new Map(),
-    scale = new Map()
+    scale = new Map(),
+    leading = new Set()
   const a = new Vector3(),
     b = new Vector3(),
     c = new Vector3()
@@ -363,13 +392,18 @@ export function winterBundles(tree, factor) {
     }
     start += (rows + 1) * (cols + 1)
   }
+  const broad = sprayAtlas(tree.recipe)
+  const thin = broad && factor < 0.009
+  const limit = winterLimit(broad, factor)
   for (const list of groups.values()) {
-    const n = Math.min(list.length, factor < 0.016 ? 1 : factor < 0.08 ? 2 : 3)
+    const n = Math.min(list.length, limit)
     list.sort((a, b) => b.length - a.length)
     const area = list.reduce((s, v) => s + v.area, 0)
+    if (!broad) leading.add(list[0].i)
     const selected = list.slice(0, n)
     const kept = selected.reduce((s, v) => s + v.area, 0)
-    for (const s of selected) scale.set(s.i, area / (kept || 1))
+    const ratio = area / (kept || 1)
+    for (const s of selected) scale.set(s.i, thin ? ratio ** 0.94 : ratio)
   }
-  return scale
+  return { scale, leading }
 }

@@ -67,8 +67,9 @@ the first azimuth of each switch.
 `habit: 'winter'` or a zero density keeps a tapered woody core.
 In the reduced meshes, successive stages group the longest bare shoots
 per parent. Each group carries the projected area of its siblings.
-The middle bend survives wherever collapsing it would introduce a
-large deviation from the branch chord. The strips have a fixed
+The longest switch in each fork keeps the same curve as mesh detail
+changes. A chord test retains the central bend and outer elbows when
+straightening them would change the outline. The strips have a fixed
 orientation in tree space and use the bark material, skin weights and
 wind. Leaf counts remain zero. These extra strokes cost geometry at
 long range. Test the final depth impostor at the target screen size.
