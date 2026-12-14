@@ -61,3 +61,18 @@ The [coverage test](canopy-coverage.md) checks 192 Game/Mobile pairs
 and 96 Full pairs over six seeds. The Full test includes the change in
 representation and has its own tolerance. Set `THUMBS=on` to capture
 the first azimuth of each switch.
+
+## Dormant shoots
+
+`habit: 'winter'` or a zero density keeps a tapered woody core.
+In the reduced meshes, successive stages group the longest bare shoots
+per parent. Each group carries the projected area of its siblings.
+The middle bend survives wherever collapsing it would introduce a
+large deviation from the branch chord. The strips have a fixed
+orientation in tree space and use the bark material, skin weights and
+wind. Leaf counts remain zero. These extra strokes cost geometry at
+long range. Test the final depth impostor at the target screen size.
+
+```sh
+CHROME=chromium ENTRY=test/canopy-winter.js node test/gpu.js
+```

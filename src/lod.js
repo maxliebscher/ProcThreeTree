@@ -1,5 +1,5 @@
 import { shootAtlas } from './shoot-atlas.js'
-import { planShoots, shootPaths, buildShoots } from './shoot-lod.js'
+import { planShoots, shootPaths, buildShoots, twigEdges, bendTest, winterBundles } from './shoot-lod.js'
 import { shadeGeometry } from './shader/bake.js'
 import { mountPoint } from './attachments.js'
 import { sortLeafDraw } from './leaf-opacity.js'
@@ -46,8 +46,8 @@ function grids(tree, factor, emit, emitLeaf, paths) {
   let triangles = 0,
     vertices = 0,
     leaves = 0
-  function grid(start, rows, cols, h, w, scale = 1, support, translation, cap, shift) {
-    emit?.(start, rows, cols, h, w, scale, support, translation, cap, shift)
+  function grid(start, rows, cols, h, w, scale = 1, support, translation, cap, shift, edges) {
+    emit?.(start, rows, cols, h, w, scale, support, translation, cap, shift, edges)
     vertices += (h + 1) * (w + 1)
     triangles += 2 * h * w + (cap ? w - 2 : 0)
   }
@@ -74,8 +74,11 @@ function grids(tree, factor, emit, emitLeaf, paths) {
   const step = Math.sqrt(factor)
   const distant = factor < 0.03
   // Two segments turn the crooked Polylepis forks into straight poles.
+  const bare = shootAtlas(tree.recipe) && !tree.stats.leaves
   const forkRows = tree.recipe.species?.startsWith('Polylepis') ? 6 : distant ? 2 : 3
-  const minRows = [distant ? 5 : 9, forkRows]
+  const keepBend = bare && factor < 0.03 ? bendTest(tree, factor) : null
+  const bundles = bare && factor <= 0.12 ? winterBundles(tree, factor) : null
+  const minRows = bare ? [9, 7, 3, 2] : [distant ? 5 : 9, forkRows]
   const minSides = distant ? [5, 3] : [8, 5]
   let start = 0
   for (let i = 0; i < wood.length; i += 3) {
@@ -85,7 +88,8 @@ function grids(tree, factor, emit, emitLeaf, paths) {
     // Fine shoots disappear first. Preserve the main branch skeleton and
     // continue walking the original grid offsets even for omitted twigs.
     const host = hosts.has(i / 3)
-    if (!distant || level < 3 || host) {
+    const bundle = bundles?.get(i) ?? 1
+    if ((!distant || level < 3 || host || bare) && bundle) {
       // The six rock charts share edges even where a row meets a column.
       const stone = tree.recipe.asset === 'rock'
       let h = Math.min(rows, Math.max(stone ? 2 : (minRows[level] ?? 1), Math.round(rows * step)))
@@ -99,10 +103,19 @@ function grids(tree, factor, emit, emitLeaf, paths) {
         h = level === 1 ? Math.max(6, h + (h % 2)) : Math.max(3, h)
         w = Math.max(4, w - (w % 2))
       }
+      const ribbon =
+        bare &&
+        rigLinks[i] >= 0 &&
+        ((level === 3 && factor <= 0.12) || (level === 2 && factor < 0.03)) &&
+        !tipCaps?.[i / 3]
+      if (ribbon && level === 3 && !distant) h = Math.min(2, rows)
+      if (ribbon && level === 3 && keepBend && !keepBend(start, rows, cols)) h = 1
+      if (ribbon) w = 1
       if (supports && level === 1) supports[i / 3] = { h, w }
       if (anchors) anchors.paths[i / 3] = { start, rows, cols, h }
       const shift = paths?.record(i / 3, start, rows, cols, h, level)
-      grid(start, rows, cols, h, w, 1, undefined, undefined, tipCaps?.[i / 3], shift)
+      const edges = ribbon && paths ? twigEdges(tree, paths.paths[i / 3], i / 3, bundle) : null
+      grid(start, rows, cols, h, w, 1, undefined, undefined, tipCaps?.[i / 3], shift, edges)
     } else paths?.record(i / 3, start, rows, cols, 0, level)
     start += (rows + 1) * (cols + 1)
   }
@@ -213,7 +226,7 @@ function writer(source, counts, stone = false) {
   g.setIndex(new T.BufferAttribute(idx, 1))
   let cursor = 0,
     vertex = 0
-  function write(start, rows, cols, h, w, scale, support, translation, cap, shift) {
+  function write(start, rows, cols, h, w, scale, support, translation, cap, shift, edges) {
     const anchor = (start + 1) * 3
     for (let y = 0; y <= h; y++) {
       const row = start + (stone ? gridIndex(y, rows, h) : Math.round((y * rows) / h)) * (cols + 1)
@@ -224,7 +237,12 @@ function writer(source, counts, stone = false) {
           const [input, output, n] = attr[j]
           for (let k = 0; k < n; k++) output[id * n + k] = input[pick * n + k]
         }
-        if (shift) for (let k = 0; k < 3; k++) pos[id * 3 + k] += shift.getComponent(k) * (1 - y / h)
+        if (edges) {
+          const { points, normals } = edges[y]
+          points[x].toArray(pos, id * 3)
+          normals[x].toArray(g.attributes.normal.array, id * 3)
+        } else if (shift)
+          for (let k = 0; k < 3; k++) pos[id * 3 + k] += shift.getComponent(k) * (1 - y / h)
         if (translation) for (let k = 0; k < 3; k++) pos[id * 3 + k] += translation.getComponent(k)
         if (scale !== 1 || support)
           for (let k = 0; k < 3; k++) {
@@ -277,7 +295,9 @@ export function createMeshLOD(tree, factor) {
     leaf = writer(crown, counts.leaf)
     const frames = tree.children[1].geometry.leafFrames
     const emitLeaf = frames && reducedLeafWriter(frames, leaf.g, counts.stats.leaves)
-    grids(tree, factor, (...args) => (bark.full() ? leaf : bark).write(...args), emitLeaf)
+    const paths =
+      shootAtlas(tree.recipe) && !tree.stats.leaves ? shootPaths(tree.children[0].geometry) : null
+    grids(tree, factor, (...args) => (bark.full() ? leaf : bark).write(...args), emitLeaf, paths)
   }
   cards?.foliage.dispose()
   cards?.wood.dispose()

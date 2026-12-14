@@ -182,6 +182,7 @@ function growBase(recipe) {
     }
   if (isCard(recipe.species)) return cardGeometry(recipe)
   const p = specimen(growthParameters(recipe))
+  const bareShoots = shootAtlas(p) && !p.density
   const drawnTrunk = p.branchSketch?.trunk
   if (drawnTrunk) p.radius *= drawnTrunk.width
   const sketchAxes = p.branchSketch ? [] : null
@@ -439,6 +440,8 @@ function growBase(recipe) {
         (palm && !level
           ? 0.93 - 0.29 * t + 0.13 * cos(t * 8) + 0.038 * sin(t * 80)
           : tipFloor + (1 - tipFloor) * pow(1 - t, level ? 0.86 : oak ? 0.89 : 0.76))
+      // Dormant hanging stems retain a woody core through the last bud.
+      if (bareShoots && level >= 2) rad = Math.hypot(rad, h * 0.00062 * (1 - 0.63 * t))
       if (form && !level) rad = radius * boleRadius(form, p.start, t)
       if (endRatio) rad = radius * endRatio + rad * (1 - endRatio)
       if (!level && date) rad = radius * (1.07 - 0.23 * t + 0.35 * t ** 10 + 0.172 * (1 - t) ** 9)

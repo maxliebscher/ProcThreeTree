@@ -194,3 +194,39 @@ test('sparse canopies, changing seasons and bare wood stay finite', () => {
     tree.dispose()
   }
 })
+
+test('dormant willow budgets count the retained supports as wood, including in rigs', () => {
+  const tree = createTree({ ...base, shootLOD: true, habit: 'winter' })
+  for (const profile of ['game', 'mobile']) {
+    const plan = planTreeLODs(tree, { profile, count: 3, system: 'none' })
+    const rig = createTreeRig(tree, { profile })
+    assert.equal(rig.stats.leaves, 0)
+    assert.equal(rig.stats.triangles, plan.levels[0].triangles)
+    rig.dispose()
+    let last = Infinity
+    for (const level of plan.levels) {
+      const lod = createMeshLOD(tree, level.factor)
+      const [wood, crown] = lod.children
+      assert.equal(crown.geometry.index.count, 0)
+      assert.equal(lod.stats.leaves, 0)
+      checkGeometry(wood.geometry)
+      assert.equal(wood.geometry.index.count / 3, level.triangles)
+      assert.ok(level.triangles < last)
+      last = level.triangles
+      const { position: p } = wood.geometry.attributes
+      const idx = wood.geometry.index.array
+      let ribbons = 0
+      for (let i = 0; i < idx.length; i += 6)
+        if (idx[i + 2] - idx[i] === 3) {
+          const a = idx[i],
+            b = idx[i + 1]
+          assert.ok(Math.hypot(p.getX(a) - p.getX(b), p.getY(a) - p.getY(b), p.getZ(a) - p.getZ(b)) > 0)
+          ribbons++
+        }
+      assert.ok(ribbons >= tree.recipe.branches * tree.recipe.forks)
+      lod.dispose()
+    }
+    assert.ok(last < 3000)
+  }
+  tree.dispose()
+})

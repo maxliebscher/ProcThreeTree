@@ -206,3 +206,97 @@ export function buildShoots(tree, layout, writer) {
   g.leafFrames = frames.finish()
   return { g }
 }
+
+// Below the tube budget a twig becomes an oriented, double-sided strip.
+// Azimuth is stable in the tree's coordinate system so these never turn
+// with the camera. Preserve the bend and compensate for foreshortening.
+export function twigEdges(tree, { rings, rows, start, cols }, id, bundle) {
+  const p = tree.children[0].geometry.attributes.position
+  const h = rings.length - 1
+  const theta = shootAngle(id, 0)
+  return rings.map((center, i) => {
+    const dir = rings[Math.min(h, i + 1)]
+      .clone()
+      .sub(rings[Math.max(0, i - 1)])
+      .normalize()
+    const side = new Vector3(Math.cos(theta), 0, Math.sin(theta))
+    side.addScaledVector(dir, -side.dot(dir)).normalize()
+    const normal = new Vector3().crossVectors(side, dir)
+    const a = start + Math.round((i * rows) / h) * (cols + 1)
+    const width = new Vector3()
+      .fromBufferAttribute(p, a)
+      .distanceTo(new Vector3().fromBufferAttribute(p, a + Math.round(cols * 0.5)))
+    const radius = (h === 1 ? 0.71 : 0.68) * width * bundle
+    return {
+      points: [-1, 1].map((s) => center.clone().addScaledVector(side, s * radius)),
+      normals: [-1, 1].map((s) =>
+        normal
+          .clone()
+          .addScaledVector(side, s * 0.48)
+          .normalize(),
+      ),
+    }
+  })
+}
+
+// Estimate the projected error of collapsing the middle bend. Measure
+// across the chord so uneven sampling of a straight stem costs nothing.
+export function bendTest(tree, factor) {
+  const pos = tree.children[0].geometry.attributes.position
+  const tolerance = (tree.parameters.height * 0.0006) / Math.sqrt(factor)
+  const base = new Vector3(),
+    tip = new Vector3(),
+    point = new Vector3(),
+    sample = new Vector3()
+  function ring(to, start, n) {
+    to.setScalar(0)
+    for (let i = 0; i < n; i++) to.add(sample.fromBufferAttribute(pos, start + i))
+    to.divideScalar(n)
+  }
+  return (start, rows, cols) => {
+    ring(base, start, cols)
+    ring(tip, start + rows * (cols + 1), cols)
+    ring(point, start + Math.round(0.5 * rows) * (cols + 1), cols)
+    tip.sub(base)
+    point.sub(base)
+    const t = Math.max(0, Math.min(1, point.dot(tip) / (tip.lengthSq() || 1)))
+    return point.addScaledVector(tip, -t).lengthSq() > tolerance * tolerance
+  }
+}
+
+// Treat neighbouring bare stems as a bundle. At low pixel density the
+// longest switches keep the outline and carry the projected area of the
+// shorter companions growing along the same fork.
+export function winterBundles(tree, factor) {
+  const wood = tree.children[0].geometry
+  const p = wood.attributes.position
+  const groups = new Map(),
+    scale = new Map()
+  const a = new Vector3(),
+    b = new Vector3(),
+    c = new Vector3()
+  for (let i = 0, start = 0; i < wood.lodGrids.length; i += 3) {
+    const rows = wood.lodGrids[i],
+      cols = wood.lodGrids[i + 1],
+      parent = wood.rigLinks[i]
+    if (wood.lodGrids[i + 2] === 3 && parent >= 0 && !wood.tipCaps?.[i / 3]) {
+      const length = a
+        .fromBufferAttribute(p, start)
+        .distanceTo(b.fromBufferAttribute(p, start + rows * (cols + 1)))
+      const width = a.distanceTo(c.fromBufferAttribute(p, start + Math.round(0.5 * cols)))
+      if (!groups.has(parent)) groups.set(parent, [])
+      groups.get(parent).push({ i, length, area: length * width })
+      scale.set(i, 0)
+    }
+    start += (rows + 1) * (cols + 1)
+  }
+  for (const list of groups.values()) {
+    const n = Math.min(list.length, factor < 0.016 ? 1 : factor < 0.08 ? 2 : 3)
+    list.sort((a, b) => b.length - a.length)
+    const area = list.reduce((s, v) => s + v.area, 0)
+    const selected = list.slice(0, n)
+    const kept = selected.reduce((s, v) => s + v.area, 0)
+    for (const s of selected) scale.set(s.i, area / (kept || 1))
+  }
+  return scale
+}
