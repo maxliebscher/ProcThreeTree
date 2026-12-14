@@ -19,3 +19,11 @@ Run `node test/broadleaf-sprays.test.js` for the CPU paths and `ENTRY=test/canop
 With `sprayLOD` enabled, a dormant branch retains fine woody tips through the same rendering path as the willow. The longest shoots of each fork carry a share of the thinner twigs at distance. Across a small change of viewing angle a physical branch keeps its width. On multisampled targets both the WebGL and TSL edge shaders use the radius in view space and the projected tangent. The camera-independent mesh is also used for shadows and interchange.
 
 The added winter silhouette costs extra geometry in distant meshes compared with deleting the final branch tier. Factor, curvature and branch count determine this cost. Check `planTreeLODs` before allocating a forest. Run `ENTRY=test/canopy-winter-broadleaves.js node test/gpu.js` to compare the two mesh switches in both game profiles.
+
+For the Game and Mobile profiles the bare broadleaf mesh uses a common
+sampling of primary and secondary branches. Changing those samples independently
+can move every twig attached to a fork. Reduce the surface root runs first.
+The terminal rows still follow their curvature. The fixtures in
+`node test/woodland-budget.test.js` cover seven mature trees with roots at
+factors 0.075, 0.019 and 0.0035. The triangle comparison is for those
+fixtures. Sparsely foliated or user-designed trees can have a different ratio.

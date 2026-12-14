@@ -84,7 +84,17 @@ function grids(tree, factor, emit, emitLeaf, paths) {
   const keepBend = bare && factor <= 0.12 ? bendTest(tree, pendulous ? 0.012 : factor) : null
   const bundles = bare && factor <= 0.12 ? winterBundles(tree, factor) : null
   const open = tree.recipe.openGrown && supportsOpenCrown(tree.recipe)
-  const minRows = bare ? [9, 7, 3, 2] : open ? [10, 7, distant ? 2 : 3] : [distant ? 5 : 9, forkRows]
+  // Bare deciduous crowns have no leaf budget. At small screen sizes keep
+  // the terminal strokes, paying for them with fewer rows under the crown.
+  const thinWood = bare && !pendulous && factor < 0.03
+  const minRows =
+    bare && !pendulous && factor <= 0.12
+      ? [9, 6, 2, 2]
+      : bare
+        ? [9, 7, 3, 2]
+        : open
+          ? [10, 7, distant ? 2 : 3]
+          : [distant ? 5 : 9, forkRows]
   const minSides = distant ? [5, 3] : [8, 5]
   let start = 0
   for (let i = 0; i < wood.length; i += 3) {
@@ -107,7 +117,11 @@ function grids(tree, factor, emit, emitLeaf, paths) {
       if (tree.recipe.surfaceRoots && userData?.rootFocus && rigLinks[i] < 0) {
         // Preserve the ground seam, opposite crest and centre fork anchor.
         // Odd ring counts skip the fork on curved roots at low detail.
-        h = level === 1 ? Math.max(6, h + (h % 2)) : Math.max(3, h)
+        if (thinWood) {
+          // The primary run carries the fork, whose endpoint must be sampled.
+          // Farther out only the fork's taper to the ground is visible.
+          h = level === 1 ? 4 : factor < 0.009 ? 1 : 2
+        } else h = level === 1 ? Math.max(6, h + (h % 2)) : Math.max(3, h)
         w = Math.max(4, w - (w % 2))
       }
       const ribbon =
