@@ -4,7 +4,9 @@ import { BufferAttribute, BufferGeometry, Color, Mesh, Vector3 } from 'three'
 // replaces them with 3D surfaces. Exclude loose vertices from model files.
 export function visibleGeometry(source, faces = source.index.array) {
   const g = new BufferGeometry()
-  const attrs = Object.entries(source.attributes).filter(([key]) => key !== 'joint')
+  const attrs = Object.entries(source.attributes).filter(
+    ([key]) => key !== 'joint' && key !== 'twigEdge',
+  )
   if (!source.userData.refinedCards && faces === source.index.array) {
     for (const [key, a] of attrs) g.setAttribute(key, a)
     return g.setIndex(source.index)

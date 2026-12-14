@@ -76,3 +76,26 @@ long range. Test the final depth impostor at the target screen size.
 ```sh
 CHROME=chromium ENTRY=test/canopy-winter.js node test/gpu.js
 ```
+
+## Multisampling
+
+With a multisampled colour target, the regular WebGL and WebGPU paths
+estimate a dormant strip's width in screen pixels and integrate its
+coverage across the pixel. This uses one extra vec4 on reduced winter
+wood and the existing draw call. In a WebGPU forest, this material
+takes the ordinary instanced path because the meshlet pipeline skips
+alpha-to-coverage. Single-sample passes, shadows, skinned exports and
+outside engines use the authored width. Enable four samples or a
+comparable temporal resolve for distant bare branches.
+
+```sh
+CHROME=chromium ENTRY=test/canopy-motion.js node test/gpu.js
+```
+
+The test moves a camera through one pixel in eight increments. A straight
+silhouette edge has a monotonic response, so the endpoint difference
+accounts for all its change. The test reports the excess absolute change
+per step as a fraction of mean visible area. It checks area and motion
+separately. Read `samples` in the output, since a context may decline
+multisampling. A camera sweep measures a specific aliasing failure and
+does not measure frame rate.

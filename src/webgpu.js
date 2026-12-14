@@ -29,6 +29,7 @@ import {
   vec4,
 } from 'three/tsl'
 import { planForest } from './forest/plan.js'
+import { twigCoverageNode } from './twig-coverage-node.js'
 import { createForestModel } from './forest/model.js'
 import { isRigid } from './nature/catalog.js'
 import { retainSourceLeaf } from './leaf-transforms.js'
@@ -315,6 +316,7 @@ export function createWebGPUTreeMaterial(
   }
 
   if (windNode) material.positionNode = windNode
+  if (!isLeaf && source.alphaToCoverage && recipe.shootLOD) twigCoverageNode(material)
   return material
 }
 
@@ -333,7 +335,11 @@ export function upgradeTreeToWebGPU(tree, { meshlet = false, wind = true } = {})
       const leaf = mesh.name === 'leaf'
       // The stock pipeline does not support blending. Preserve transparent
       // cards and let Three.js route those draws to its standard path.
-      const clustered = meshlet && !mesh.material.transparent && mesh.material.depthWrite
+      const clustered =
+        meshlet &&
+        !mesh.material.transparent &&
+        mesh.material.depthWrite &&
+        !mesh.material.alphaToCoverage
       const material = (useClusters) => {
         const node =
           state && !isRigid(p)

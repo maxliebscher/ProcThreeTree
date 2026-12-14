@@ -239,6 +239,17 @@ function writer(source, counts, stone = false) {
         }
         if (edges) {
           const { points, normals } = edges[y]
+          if (!g.attributes.twigEdge)
+            g.setAttribute('twigEdge', new T.BufferAttribute(new Float32Array(counts.vertices * 4), 4))
+          const a = points[x],
+            b = points[1 - x]
+          g.attributes.twigEdge.setXYZW(
+            id,
+            (a.x - b.x) * 0.5,
+            (a.y - b.y) * 0.5,
+            (a.z - b.z) * 0.5,
+            2 * x - 1,
+          )
           points[x].toArray(pos, id * 3)
           normals[x].toArray(g.attributes.normal.array, id * 3)
         } else if (shift)

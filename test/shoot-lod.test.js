@@ -230,3 +230,29 @@ test('dormant willow budgets count the retained supports as wood, including in r
   }
   tree.dispose()
 })
+
+test('only reduced dormant wood needs the optional edge attribute', () => {
+  const tree = createTree(willow)
+  const bark = tree.children[0]
+  assert.equal(bark.material.alphaToCoverage, false)
+  tree.rebuildGeometry({ density: 0 })
+  assert.equal(bark.material.alphaToCoverage, true)
+  assert.equal(bark.geometry.hasAttribute('twigEdge'), false)
+  const lod = createMeshLOD(tree, 0.012)
+  const geo = lod.children[0].geometry
+  assert.equal(geo.attributes.twigEdge.count, geo.attributes.position.count)
+  assert.ok(geo.attributes.twigEdge.array.some((x) => x === 1))
+  const exported = gltfGeometry(geo)
+  assert.ok(!exported.hasAttribute('twigEdge'))
+  exported.dispose()
+  lod.dispose()
+  upgradeTreeToWebGPU(tree, { meshlet: true })
+  assert.ok(bark.material.vertexNode && bark.material.opacityNode)
+  const low = createMeshLOD(tree, 0.028)
+  assert.equal(low.children[0].material, bark.material)
+  assert.ok(low.children[0].geometry.hasAttribute('twigEdge'))
+  low.dispose()
+  tree.rebuildGeometry({ density: 1 })
+  assert.equal(bark.material.alphaToCoverage, false)
+  tree.dispose()
+})

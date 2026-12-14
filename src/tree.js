@@ -14,6 +14,7 @@ import { grow } from './grow.js'
 import { rules } from './rules.js'
 import { generateMaps } from './maps.js'
 import { shootAtlas } from './shoot-atlas.js'
+import { twigCoverage } from './twig-coverage.js'
 // Apply the key's shadow visibility before adding transmitted light.
 const leafLight = T.ShaderChunk.lights_fragment_begin.replace(
   /(getDirectionalLightInfo\([\s\S]*?)(RE_Direct\()/,
@@ -173,7 +174,12 @@ export class ThreeJSTreeGen extends T.Group {
         alphaTest: isLeaf ? 0.43 : 0,
         vertexColors: true,
       })
-      material.onBeforeCompile = (shader) => {
+      const antialiasTwigs = !isLeaf && shootAtlas(p)
+      if (antialiasTwigs) {
+        material.alphaToCoverage = !leaves
+        material.defaultAttributeValues = { twigEdge: [0, 0, 0, 0] }
+      }
+      material.onBeforeCompile = (shader, renderer) => {
         // The graph may contain its own volume lighting and painted shadows.
         // Preserve depth, cutouts, fog and wind in unlit mode.
         shader.uniforms.graphUnlit = {
@@ -190,11 +196,13 @@ export class ThreeJSTreeGen extends T.Group {
         if (p.asset === 'rock') return
         if (!isLeaf) {
           if (!p.asset) applyBarkShader(shader, p)
+          if (antialiasTwigs && material.alphaToCoverage) twigCoverage(shader, renderer)
         } else {
           applyLeafLighting(shader, p)
         }
       }
-      material.customProgramCacheKey = () => (p.asset === 'rock' ? 'stone' : (p.asset ?? '') + kind)
+      material.customProgramCacheKey = () =>
+        (p.asset === 'rock' ? 'stone' : (p.asset ?? '') + kind) + (antialiasTwigs ? '-twig-aa' : '')
       if (p.asset === 'rock' && !isLeaf) material.name = 'stone'
       const mesh = new T.Mesh(geo, material)
       mesh.name = kind
@@ -231,6 +239,14 @@ export class ThreeJSTreeGen extends T.Group {
       if (material.toneMapped !== !recipe.shader?.output?.unlit) {
         material.toneMapped = !recipe.shader?.output?.unlit
         material.needsUpdate = true
+      }
+    }
+    if (shootAtlas(recipe)) {
+      const bark = this.children[0].material
+      const bare = !this.children[1].geometry.index.count
+      if (bark.alphaToCoverage !== bare) {
+        bark.alphaToCoverage = bare
+        bark.needsUpdate = true
       }
     }
     if (recipe.asset !== 'rock') setLeafOpacity(this.children[1].material, effective.leafOpacity)
