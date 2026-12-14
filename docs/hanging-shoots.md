@@ -28,7 +28,10 @@ In that case each fork's longest shoot has priority, then second shoots,
 with the remaining sprays covering some of the lost volume.
 
 `stats.leaves` counts drawable units. Reduced transforms have
-`kind: 'shoot'` and an ID from the growth graph. Match transforms by
+`kind: 'shoot'` and an ID from the growth graph. With `openGrown: true`,
+near meshes use spare quads for stratified individual leaves. In that case
+each shoot ID is offset by the source leaf count at every reduced level,
+even after the last blade is gone. Match transforms by
 **both kind and ID** within a single specimen. An individual leaf and
 a shoot can have the same numeric ID. The pivot moves with the reduced
 wood. The wind weight starts at zero there. Skin weights come from the
@@ -37,8 +40,10 @@ wood. Colour, depth and point-light shadows share a cutout.
 ## Texture and compatibility
 
 One square PBR set at the requested resolution contains the four
-near blades in the first quadrant and 24 larger sprays in the remaining
-space. Close views therefore have half the linear resolution for a
+near blades in the first quadrant and 24 long sprays in the remaining
+space. Each shoot occupies 1/16 of the width and half the height.
+Short side twigs carry individual spears, including along the longest
+weeping branches. Close views therefore have half the linear resolution for a
 single blade. Try 512 or 1024 for close viewing. The atlas is generated
 from the actual leaf colours, normal and surface maps. It works in a
 worker and Node. Coverage correction is per tile until a tile becomes

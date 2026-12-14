@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import { sprayAtlas, sprayTile } from './broadleaf-sprays.js'
+import { supportsOpenCrown } from './open-grown.js'
 import { leafRecorder, reducedLeafWriter, sprayExtent } from './leaf-transforms.js'
 import { shootAtlas, shootTile, shootAngle } from './shoot-atlas.js'
 
@@ -21,7 +22,12 @@ export function planShoots(tree, factor) {
   }
   // Pay for the visible outer blades with redundant tessellation in
   // the closest spray mesh. Keep a folded section for each shoot.
-  const blades = broad ? Math.floor(Math.max(0, budget - count * 2.45) * 0.81) : 0
+  const hybrid = tree.recipe.openGrown && supportsOpenCrown(tree.recipe)
+  const blades = broad
+    ? Math.floor(Math.max(0, budget - count * 2.45) * 0.81)
+    : hybrid
+      ? Math.floor(Math.max(0, budget - count * 5.2) * 0.7)
+      : 0
   return { count: Math.min(count, budget), budget, broad, blades }
 }
 
@@ -141,7 +147,8 @@ export function buildShoots(tree, layout, writer) {
   const stride = crown.userData.bladeStride ?? src.position.count / tree.stats.leaves
   const fraction = blades / Math.max(1, tree.stats.leaves)
   const scale = tree.parameters.height / 11
-  const span = 0.76 * scale * (tree.parameters.leafSize / 0.21) ** 0.68
+  const span =
+    (tree.recipe.openGrown ? 0.741 : 0.787) * scale * (tree.parameters.leafSize / 0.21) ** 0.68
   const point = new Vector3(),
     pivot = new Vector3(),
     side = new Vector3(),
@@ -154,7 +161,7 @@ export function buildShoots(tree, layout, writer) {
   if (blades) {
     // Stratify the surviving original leaves along the shoot. Their
     // midribs follow the same reduced path as the cluster underneath.
-    const retain = Math.max(1.03, 1.31 - 1.05 * fraction)
+    const retain = broad ? Math.max(1.03, 1.31 - 1.05 * fraction) : 1.08
     for (let b = 0; b < blades; b++) {
       const i = Math.floor((b + 0.5) / fraction)
       const path = layout.paths[crown.rigLinks[2 * i]]
@@ -170,7 +177,8 @@ export function buildShoots(tree, layout, writer) {
     let width =
       span *
       (1 + 0.26 * Math.sin(id * 135.393)) *
-      Math.max(0.3, length / (3 * scale)) ** -0.17 *
+      Math.max(0.3, length / (3 * scale)) ** -0.08 *
+      Math.max(0.7, 1 - 0.75 * fraction) *
       Math.min(1.43, (count / 35) ** 0.46) *
       cover
     let overhang = 0
@@ -217,12 +225,12 @@ export function buildShoots(tree, layout, writer) {
           width,
           length + overhang,
           'shoot',
-          broad ? id + tree.stats.leaves : id,
+          broad || tree.recipe.openGrown ? id + tree.stats.leaves : id,
         )
       const pick = (first + Math.round(t * (count - 1))) * stride + 1
       const tint = broad
         ? 0.93 + 0.115 * Math.cos(id * 17) + 0.19 * t
-        : 1.28 + 0.28 * Math.cos(id * 17) + 0.33 * t
+        : 1.4 + 0.31 * Math.cos(id * 17) + 0.51 * t
       const bone = path.start + Math.round(t * path.rows) * (path.cols + 1)
       for (let x = 0; x <= w; x++) {
         const f = x / w,
@@ -246,7 +254,8 @@ export function buildShoots(tree, layout, writer) {
         } else
           normal
             .fromBufferAttribute(src.normal, pick)
-            .addScaledVector(side, (f - 0.5) * 0.44)
+            .addScaledVector(side, (f - 0.5) * 0.46)
+            .addScaledVector(dir, -0.32)
             .normalize()
         dst.position.setXYZ(i, point.x, point.y, point.z)
         dst.normal.setXYZ(i, normal.x, normal.y, normal.z)

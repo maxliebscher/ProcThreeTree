@@ -275,3 +275,29 @@ test('closed twig tips still collapse to open strips while broken stubs keep cap
   lod.dispose()
   tree.dispose()
 })
+
+test('open willow tips keep real leaves at close range within the same triangle budget', () => {
+  const recipe = { ...base, openGrown: true }
+  const ordinary = createTree(recipe)
+  const tree = createTree({ ...recipe, shootLOD: true })
+  let ids
+  for (const factor of [0.12, 0.075, 0.028, 0.012]) {
+    const ref = createMeshLOD(ordinary, factor)
+    const lod = createMeshLOD(tree, factor)
+    checkGeometry(lod.children[1].geometry)
+    assert.equal(lod.stats.triangles, ref.stats.triangles)
+    const frames = getLeafTransforms(lod)
+    const shoots = frames.filter((f) => f.kind === 'shoot').map((f) => f.id)
+    assert.ok(shoots.length && shoots.every((id) => id >= tree.stats.leaves))
+    assert.deepEqual(shoots, (ids ??= shoots))
+    assert.equal(new Set(frames.map((f) => f.id)).size, lod.stats.leaves)
+    const leaves = frames.filter((f) => f.kind === 'leaf')
+    assert.ok(leaves.every((f) => f.id < tree.stats.leaves))
+    assert.equal(leaves.length > 0, factor >= 0.075)
+    assert.equal(lod.children[1].material, tree.children[1].material)
+    ref.dispose()
+    lod.dispose()
+  }
+  ordinary.dispose()
+  tree.dispose()
+})

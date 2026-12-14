@@ -26,9 +26,10 @@ export function shootAngle(id, t) {
 }
 
 export function shootTile(id) {
-  const tile = id % 24
-  const i = tile < 8 ? 4 + (tile % 4) + 8 * Math.floor(tile / 4) : tile + 8
-  return [(i % 8) / 8, Math.floor(i / 8) / 4, 1 / 8, 1 / 4]
+  // A full switch is several metres long. Allocate more texels along
+  // its axis so individual lanceolate blades stay short under the tree.
+  const i = 8 + (id % 24)
+  return [(i % 16) / 16, Math.floor(i / 16) / 2, 1 / 16, 1 / 2]
 }
 
 function compact(data, n) {
@@ -54,9 +55,10 @@ export function packShoots(p, n, albedo, normal, orm) {
   ]
   const broad = sprayAtlas(p)
   const scale = Math.max(1, 1024 / n),
-    columns = broad ? 4 : 8,
+    columns = broad ? 4 : 16,
+    rows = broad ? 4 : 2,
     width = (n / columns) * scale,
-    height = (n / 4) * scale
+    height = (n / rows) * scale
   const stem = [1, 3, 5].map((i) => parseInt(p.bark.slice(i, i + 2), 16))
   const colour = new Uint8ClampedArray(width * height * 4)
   const relief = new Uint8ClampedArray(colour.length)
@@ -106,7 +108,7 @@ export function packShoots(p, n, albedo, normal, orm) {
 
   const values = new Uint32Array(10)
   const source = 4 * (Math.floor(n / 8) + n * Math.floor(n / 8))
-  for (let tile = 0; tile < columns * 3; tile++) {
+  for (let tile = 0; tile < columns * rows * 0.75; tile++) {
     const rect = broad ? sprayTile(tile) : shootTile(tile)
     tiles.push(rect)
     const [u, v] = rect
@@ -114,46 +116,53 @@ export function packShoots(p, n, albedo, normal, orm) {
     colour.fill(0)
     if (broad) paintSpray(p, tile, width, noise, stroke)
     else {
-      // Keep the rachis at the wood axis. Drape the short lateral sprays
-      // alternately, graduating from a heavier shoulder to a single tip.
-      const end = height * (0.715 + 0.165 * noise(49)),
-        bend = width * (noise(112) - 0.5) * 0.25
+      // Alternate lateral twigs. A short leaf is drawn in the physical
+      // aspect of the tile. The end bud stays on the same curved rachis.
+      const end = height * (0.882 + 0.062 * noise(49))
+      const bend = width * (noise(112) - 0.5) * 0.32
       const axis = (t) =>
         width * 0.5 + Math.sin((4 + 3 * noise(87)) * t + tile) * Math.sin(Math.PI * t) * bend
-      for (let k = 0; k < 20; k++) {
-        const x = axis(k / 20)
-        stroke(x, (k * end) / 20, axis((k + 1) / 20) - x, end / 20 + 0.6, width * (0.018 - 0.00057 * k))
+      const forks = 28 + (tile % 9)
+      for (let k = 0; k < forks; k++) {
+        const x = axis(k / forks)
+        stroke(
+          x,
+          (k * end) / forks,
+          axis((k + 1) / forks) - x,
+          end / forks + 0.55,
+          width * (0.023 - (0.015 * k) / forks),
+        )
       }
-      const forks = 8 + (tile % 6)
       for (let g = 0; g < forks; g++) {
-        const t = (g + 0.12 + 0.43 * noise(g + 46)) / forks
+        const t = (g + 0.11 + 0.53 * noise(g + 46)) / forks
         const x = axis(t),
           y = t * end
-        const dx = (g % 2 ? 1 : -1) * width * (0.068 + 0.234 * noise(g + 64)) * (1 - 0.33 * t)
-        const dy = Math.min(end - y, end * (0.046 + 0.079 * noise(g + 7)))
-        stroke(x, y, dx, dy, width * 0.0105)
-        const count = 3 + Math.floor(2.8 * noise(g + 36))
+        const hand = g % 2 ? 1 : -1
+        const reach = (1 - 0.63 * t * t) * (0.75 + 0.25 * noise(g + 912))
+        const dx = hand * width * (0.046 + 0.235 * noise(g + 64)) * reach
+        const dy = Math.min(end - y, height * (0.012 + 0.033 * noise(g + 7)))
+        stroke(x, y, dx, dy, width * 0.015)
+        const count = 3 + Math.floor(3.7 * noise(g + 36))
         for (let j = 0; j < count; j++) {
           const z = g * 11 + 57 * tile + j,
             r = j / (count - 1)
-          const angle =
-            (j % 2 ? 1 : -1) * (0.23 + 0.85 * noise(z) + 0.27 * (1 - r)) + 0.19 * Math.sign(dx)
-          const length = height * (0.072 + 0.097 * noise(z + 156)) * (1 - 0.26 * t)
-          const w = width * (0.051 + 0.075 * noise(z + 82))
+          const angle = (j % 2 ? 1 : -1) * (0.203 + 0.58 * noise(z) + 0.21 * (1 - r)) + 0.13 * hand
+          const length = height * (0.021 + 0.026 * noise(z + 156)) * (1 - 0.28 * t)
+          const w = width * (0.049 + 0.058 * noise(z + 82))
           stroke(
             x + r * dx,
-            y + r * dy - 1,
+            y + r * dy - 0.8,
             length * Math.sin(angle),
             length * Math.cos(angle),
             w,
             z % 4,
-            0.8 + 0.38 * noise(z + 19),
+            0.81 + 0.42 * noise(z + 19),
           )
         }
       }
-      stroke(width * 0.5, end - 2, bend * 0.77, height * 0.112, width * 0.046, tile % 4)
+      stroke(width * 0.5, end - 1, bend * 0.58, height * 0.04, width * 0.051, tile % 4)
     }
-    for (let y = 0; y < n / 4; y++)
+    for (let y = 0; y < n / rows; y++)
       for (let x = 0; x < n / columns; x++) {
         const dst = 4 * ((v * n + y) * n + u * n + x)
         let count = 0
