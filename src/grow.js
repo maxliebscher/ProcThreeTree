@@ -39,7 +39,7 @@ import { supportsSurfaceRoots, surfaceRoots } from './surface-roots.js'
 import { branchScars } from './branch-scars.js'
 import { openCrown } from './open-grown.js'
 import { sprayAtlas } from './broadleaf-sprays.js'
-import { shootAtlas, shootAngle } from './shoot-atlas.js'
+import { shootAtlas, shootAngle, longShoots } from './shoot-atlas.js'
 import { foliageProfile } from './foliage.js'
 import { branchTiers, shootLayout, shootLength } from './shoot-layout.js'
 import { random, rules } from './rules.js'
@@ -2506,7 +2506,12 @@ function growBase(recipe) {
   }
   if (pendant || sprayAtlas(p)) {
     const uv = crown.attributes.uv.array
-    for (let i = 0; i < uv.length; i++) uv[i] *= 0.5
+    const tall = longShoots(p)
+    for (let i = 0; i < uv.length; i += 2) {
+      const move = tall && uv[i] >= 0.5
+      uv[i] = uv[i] * 0.5 - (move ? 0.25 : 0)
+      uv[i + 1] = uv[i + 1] * 0.5 + (move ? 0.5 : 0)
+    }
   }
   if (conifer) crown.userData.coniferShoots = true
   if (

@@ -39,12 +39,18 @@ wood. Colour, depth and point-light shadows share a cutout.
 
 ## Texture and compatibility
 
-One square PBR set at the requested resolution contains the four
-near blades in the first quadrant and 24 long sprays in the remaining
-space. Each shoot occupies 1/16 of the width and half the height.
-Short side twigs carry individual spears, including along the longest
-weeping branches. Close views therefore have half the linear resolution for a
-single blade. Try 512 or 1024 for close viewing. The atlas is generated
+One square PBR set reserves a quarter of its area for four individual
+leaves. Up to 512 px, the other three quarters hold 24 half-height
+sprays. At 1024 px and above the single leaves stack down the left
+edge. Six full-height switches run alongside them. Each switch has
+room for narrower blades and more of them along each lateral fork.
+This trades some pattern variety for cleaner silhouettes at eye level.
+Choose 1024 px to inspect the underside of an open-grown crown.
+
+Retained close leaves on open-grown switches sit on the painted stem.
+Their petioles use the triangulated fold, including the bend, inherited
+flutter phase and tip leverage at their point of attachment. The triangle
+budget stays constant. The atlas is generated
 from the actual leaf colours, normal and surface maps. It works in a
 worker and Node. Coverage correction is per tile until a tile becomes
 too small, then per quadrant.
@@ -60,6 +66,7 @@ when regenerating mipmaps. Use the same recipe for mesh and impostor.
 ```sh
 node test/shoot-lod.test.js
 CHROME=chromium ENTRY=test/canopy-willow.js node test/gpu.js
+CHROME=chromium ENTRY=test/canopy-willow-close.js node test/gpu.js
 ```
 
 The [coverage test](canopy-coverage.md) checks 192 Game/Mobile pairs

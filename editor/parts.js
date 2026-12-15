@@ -1,5 +1,5 @@
 import { sprayAtlas } from '../src/broadleaf-sprays.js'
-import { shootAtlas } from '../src/shoot-atlas.js'
+import { shootAtlas, longShoots } from '../src/shoot-atlas.js'
 import { shaderKey, shaderSize } from '../src/shader/schema.js'
 import { geometryKeys, leafMapKeys, barkMapKeys } from '../src/designer.js'
 import { conditionMaterial } from '../src/conditions.js'
@@ -102,7 +102,9 @@ function sourceKey(part, recipe) {
       ? '|sprays:' + sprayAtlas(recipe) + (part === 'leaf' ? recipe.bark + recipe.arrangement : '')
       : '') +
     (recipe.shootLOD && part !== 'bark'
-      ? '|shoots:' + shootAtlas(recipe) + (part === 'leaf' ? recipe.bark : '')
+      ? '|shoots:' +
+        shootAtlas(recipe) +
+        (part === 'leaf' ? recipe.bark : longShoots(recipe) ? ':tall' : '')
       : '') +
     (recipe.deadStubs && part === 'geometry' ? '|stubs' + JSON.stringify(recipe.deadStubs) : '')
   )

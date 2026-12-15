@@ -1,8 +1,7 @@
 import { sprayAtlas, sprayTile, paintSpray } from './broadleaf-sprays.js'
 
-// The standard brush still paints all four blades. Keep them in the
-// first quadrant for close views and use them as the source for 24
-// distinct, longer cutouts. One PBR material serves every mesh level.
+// Use the four standard blades to paint the longer cutouts. One PBR
+// material serves every mesh level, including the individual blades.
 export function shootAtlas(p) {
   return (
     p.shootLOD === true &&
@@ -25,11 +24,35 @@ export function shootAngle(id, t) {
   )
 }
 
-export function shootTile(id) {
+// At 1024 px and above the closest views need clean blade silhouettes.
+// One quarter of the area still holds the four native leaves. The other
+// three quarters now hold six uninterrupted full-height switches.
+export function longShoots(p) {
+  return p?.resolution >= 1024 && shootAtlas(p)
+}
+
+export function shootTile(id, p) {
+  if (longShoots(p)) return [0.25 + (id % 6) / 8, 0, 1 / 8, 1]
   // A full switch is several metres long. Allocate more texels along
   // its axis so individual lanceolate blades stay short under the tree.
   const i = 8 + (id % 24)
   return [(i % 16) / 16, Math.floor(i / 16) / 2, 1 / 16, 1 / 2]
+}
+
+// The atlas painter and the retained leaves share this segmented rachis.
+// Sampling the ideal curve alone can miss the centre of a one-pixel stem.
+function noiseAt(tile, k) {
+  return 0.5 + 0.5 * Math.sin((k + tile * 397) * 649.241 + Math.cos(k * 10.15) * 3.1)
+}
+
+export function shootStem(id, p) {
+  const tile = id % (longShoots(p) ? 6 : 24)
+  const end = 0.882 + 0.062 * noiseAt(tile, 49)
+  const bend = (noiseAt(tile, 112) - 0.5) * 0.32
+  const frequency = 4 + 3 * noiseAt(tile, 87)
+  const forks = 28 + (tile % 9)
+  const axis = (t) => 0.5 + Math.sin(frequency * t + tile) * Math.sin(Math.PI * t) * bend
+  return { end, bend, forks, axis }
 }
 
 function compact(data, n) {
@@ -47,16 +70,25 @@ function compact(data, n) {
 // without Canvas, image decoders or a second set of GPU textures.
 export function packShoots(p, n, albedo, normal, orm) {
   for (const map of [albedo, normal, orm]) compact(map, n)
-  const tiles = [
-    [0, 0, 0.25, 0.25],
-    [0.25, 0, 0.25, 0.25],
-    [0, 0.25, 0.25, 0.25],
-    [0.25, 0.25, 0.25, 0.25],
-  ]
+  const tall = longShoots(p)
+  if (tall)
+    for (const map of [albedo, normal, orm])
+      for (let y = 0; y < n / 2; y++) {
+        const from = (y * n + n / 4) * 4
+        map.copyWithin((y + n / 2) * n * 4, from, from + n)
+      }
+  const tiles = tall
+    ? [0, 2, 1, 3].map((row) => [0, row / 4, 0.25, 0.25])
+    : [
+        [0, 0, 0.25, 0.25],
+        [0.25, 0, 0.25, 0.25],
+        [0, 0.25, 0.25, 0.25],
+        [0.25, 0.25, 0.25, 0.25],
+      ]
   const broad = sprayAtlas(p)
-  const scale = Math.max(1, 1024 / n),
-    columns = broad ? 4 : 16,
-    rows = broad ? 4 : 2,
+  const scale = Math.max(1, (tall ? 2048 : 1024) / n),
+    columns = broad ? 4 : tall ? 8 : 16,
+    rows = broad ? 4 : tall ? 1 : 2,
     width = (n / columns) * scale,
     height = (n / rows) * scale
   const stem = [1, 3, 5].map((i) => parseInt(p.bark.slice(i, i + 2), 16))
@@ -88,10 +120,8 @@ export function packShoots(p, n, albedo, normal, orm) {
           relief.set([128, 128, 255, 255], i)
           surface.set([224, 204, 0, 124], i)
         } else {
-          const j =
-            4 *
-            (Math.floor((((blade % 2) + r) * n) / 4) +
-              n * Math.floor(((Math.floor(blade / 2) + t) * n) / 4))
+          const rect = tiles[blade]
+          const j = 4 * (Math.floor((rect[0] + r * 0.25) * n) + n * Math.floor((rect[1] + t * 0.25) * n))
           if (albedo[j + 3] < 100) continue
           for (let k = 0; k < 3; k++) colour[i + k] = albedo[j + k] * value
           colour[i + 3] = 255
@@ -109,20 +139,20 @@ export function packShoots(p, n, albedo, normal, orm) {
   const values = new Uint32Array(10)
   const source = 4 * (Math.floor(n / 8) + n * Math.floor(n / 8))
   for (let tile = 0; tile < columns * rows * 0.75; tile++) {
-    const rect = broad ? sprayTile(tile) : shootTile(tile)
+    const rect = broad ? sprayTile(tile) : shootTile(tile, p)
     tiles.push(rect)
     const [u, v] = rect
-    const noise = (k) => 0.5 + 0.5 * Math.sin((k + tile * 397) * 649.241 + Math.cos(k * 10.15) * 3.1)
+    const noise = (k) => noiseAt(tile, k)
     colour.fill(0)
     if (broad) paintSpray(p, tile, width, noise, stroke)
     else {
       // Alternate lateral twigs. A short leaf is drawn in the physical
       // aspect of the tile. The end bud stays on the same curved rachis.
-      const end = height * (0.882 + 0.062 * noise(49))
-      const bend = width * (noise(112) - 0.5) * 0.32
-      const axis = (t) =>
-        width * 0.5 + Math.sin((4 + 3 * noise(87)) * t + tile) * Math.sin(Math.PI * t) * bend
-      const forks = 28 + (tile % 9)
+      const stem = shootStem(tile, p)
+      const end = height * stem.end
+      const bend = width * stem.bend
+      const axis = (t) => width * stem.axis(t)
+      const forks = stem.forks
       for (let k = 0; k < forks; k++) {
         const x = axis(k / forks)
         stroke(
@@ -142,13 +172,13 @@ export function packShoots(p, n, albedo, normal, orm) {
         const dx = hand * width * (0.046 + 0.235 * noise(g + 64)) * reach
         const dy = Math.min(end - y, height * (0.012 + 0.033 * noise(g + 7)))
         stroke(x, y, dx, dy, width * 0.015)
-        const count = 3 + Math.floor(3.7 * noise(g + 36))
+        const count = tall ? 5 + Math.floor(4.5 * noise(g + 36)) : 3 + Math.floor(3.7 * noise(g + 36))
         for (let j = 0; j < count; j++) {
           const z = g * 11 + 57 * tile + j,
             r = j / (count - 1)
           const angle = (j % 2 ? 1 : -1) * (0.203 + 0.58 * noise(z) + 0.21 * (1 - r)) + 0.13 * hand
           const length = height * (0.021 + 0.026 * noise(z + 156)) * (1 - 0.28 * t)
-          const w = width * (0.049 + 0.058 * noise(z + 82))
+          const w = width * (tall ? 0.028 + 0.039 * noise(z + 82) : 0.049 + 0.058 * noise(z + 82))
           stroke(
             x + r * dx,
             y + r * dy - 0.8,

@@ -2,7 +2,7 @@ import { Vector3 } from 'three'
 import { sprayAtlas, sprayTile } from './broadleaf-sprays.js'
 import { supportsOpenCrown } from './open-grown.js'
 import { leafRecorder, reducedLeafWriter, sprayExtent } from './leaf-transforms.js'
-import { shootAtlas, shootTile, shootAngle } from './shoot-atlas.js'
+import { shootAtlas, shootTile, shootAngle, shootStem, longShoots } from './shoot-atlas.js'
 
 // The growth pass emits the leaves of each spray consecutively. Reuse
 // the same number of quads as the standard blade thinning at this factor.
@@ -132,6 +132,40 @@ function distribute({ paths, plan }, links) {
   return { rows, vertices }
 }
 
+// Evaluate the actual triangular surface of the folded spray. The older
+// wood centreline lies behind the bow and has different tessellation.
+function leafSeat(path, t, dst, point, normal, scratch) {
+  const { w, h, vertex, stem } = path.spray
+  const s = 0.035 + t * 0.93
+  const k = Math.floor(s * stem.forks)
+  const a = stem.axis(k / stem.forks)
+  const b = stem.axis((k + 1) / stem.forks)
+  const u = ((a + (b - a) * (s * stem.forks - k) - 0.02) / 0.96) * w
+  const v = ((s * stem.end - 0.002) / 0.996) * h
+  const x = Math.floor(u),
+    y = Math.floor(v),
+    fx = u - x,
+    fy = v - y
+  const base = vertex + y * (w + 1) + x
+  const corner = base + (fx > fy ? 1 : w + 1)
+  const last = base + w + 2
+  const p = 1 - Math.max(fx, fy),
+    q = Math.abs(fx - fy),
+    r = Math.min(fx, fy)
+  function sample(target, attr) {
+    target
+      .fromBufferAttribute(attr, base)
+      .multiplyScalar(p)
+      .addScaledVector(scratch.fromBufferAttribute(attr, corner), q)
+      .addScaledVector(scratch.fromBufferAttribute(attr, last), r)
+  }
+  sample(point, dst.position)
+  sample(normal, dst.normal)
+  normal.normalize()
+  const weight = (i) => dst.wind.getX(i) ** 2
+  return Math.sqrt(p * weight(base) + q * weight(corner) + r * weight(last))
+}
+
 export function buildShoots(tree, layout, writer) {
   const [wood, crown] = tree.children.map((m) => m.geometry)
   const { rows, vertices } = distribute(layout, crown.rigLinks)
@@ -147,8 +181,12 @@ export function buildShoots(tree, layout, writer) {
   const stride = crown.userData.bladeStride ?? src.position.count / tree.stats.leaves
   const fraction = blades / Math.max(1, tree.stats.leaves)
   const scale = tree.parameters.height / 11
+  const quads = layout.plan.budget / rows.length
+  const spread = longShoots(tree.recipe)
+    ? 1.046 + 0.05 * Math.max(0, Math.min(1, (5.2 - quads) / 2.6))
+    : 1
   const span =
-    (tree.recipe.openGrown ? 0.741 : 0.787) * scale * (tree.parameters.leafSize / 0.21) ** 0.68
+    (tree.recipe.openGrown ? 0.741 : 0.787) * spread * scale * (tree.parameters.leafSize / 0.21) ** 0.68
   const point = new Vector3(),
     pivot = new Vector3(),
     side = new Vector3(),
@@ -158,22 +196,9 @@ export function buildShoots(tree, layout, writer) {
   let vertex = 4 * blades,
     cursor = 6 * blades
   const bladeFrames = blades && reducedLeafWriter(crown.leafFrames, g, blades + rows.length)
-  if (blades) {
-    // Stratify the surviving original leaves along the shoot. Their
-    // midribs follow the same reduced path as the cluster underneath.
-    const retain = broad ? Math.max(1.03, 1.31 - 1.05 * fraction) : 1.08
-    for (let b = 0; b < blades; b++) {
-      const i = Math.floor((b + 0.5) / fraction)
-      const path = layout.paths[crown.rigLinks[2 * i]]
-      const at = crown.rigLinks[2 * i + 1] * (path.rings.length - 1)
-      const k = Math.min(path.rings.length - 2, Math.floor(at))
-      const support = pivot.copy(path.rings[k]).lerp(path.rings[k + 1], at - k)
-      write(i * stride, stride / 3 - 1, 2, 1, 1, retain, support)
-      bladeFrames(i, retain, support)
-    }
-  }
   for (const { id, path, length, first, count, w, h, cover = 1 } of rows) {
     const { rings } = path
+    if (!broad && blades) path.spray = { w, h, vertex, stem: shootStem(id, tree.recipe) }
     let width =
       span *
       (1 + 0.26 * Math.sin(id * 135.393)) *
@@ -196,7 +221,7 @@ export function buildShoots(tree, layout, writer) {
         Math.max(0.54, 1 - 1.05 * fraction)
       overhang *= 1 - 0.83 * fraction
     }
-    const [u, v, du, dv] = broad ? sprayTile(id) : shootTile(id)
+    const [u, v, du, dv] = broad ? sprayTile(id) : shootTile(id, tree.recipe)
     const phase = shootAngle(id, 0)
     const seed = Math.imul(id + 1, 0x9e3779b1) ^ Math.imul(tree.recipe.seed, 0x27d4eb2d)
     dir.subVectors(rings.at(-1), rings[0]).normalize()
@@ -266,7 +291,13 @@ export function buildShoots(tree, layout, writer) {
           src.color.getZ(pick) * tint,
         )
         dst.uv.setXY(i, u + du * (0.02 + 0.96 * f), v + dv * (0.002 + 0.996 * t))
-        dst.wind.setXYZW(i, t, (seed >>> 24) / 255, ((seed >>> 12) & 255) / 255, Math.min(1, length))
+        dst.wind.setXYZW(
+          i,
+          t,
+          (seed >>> 24) / 255,
+          ((seed >>> 12) & 255) / 255,
+          Math.min(broad ? 1 : 0.51, length),
+        )
         if (dst.skinIndex) {
           dst.skinIndex.copyAt(i, wood.attributes.skinIndex, bone)
           dst.skinWeight.copyAt(i, wood.attributes.skinWeight, bone)
@@ -279,6 +310,43 @@ export function buildShoots(tree, layout, writer) {
           indices[cursor++] = a
           indices[cursor++] = i
           indices[cursor++] = i - 1
+        }
+      }
+    }
+  }
+  if (blades) {
+    // Stratify the surviving original leaves along the shoot. Their
+    // midribs follow the same reduced path as the cluster underneath.
+    const retain = broad ? Math.max(1.03, 1.31 - 1.05 * fraction) : 1.03
+    for (let b = 0; b < blades; b++) {
+      const i = Math.floor((b + 0.5) / fraction)
+      const path = layout.paths[crown.rigLinks[2 * i]]
+      const t = crown.rigLinks[2 * i + 1]
+      const at = t * (path.rings.length - 1)
+      const k = Math.min(path.rings.length - 2, Math.floor(at))
+      const weight = broad ? 0 : leafSeat(path, t, dst, pivot, normal, point)
+      if (broad) pivot.copy(path.rings[k]).lerp(path.rings[k + 1], at - k)
+      write(i * stride, stride / 3 - 1, 2, 1, 1, retain, pivot)
+      bladeFrames(i, retain, pivot)
+      if (!broad) {
+        // The two outer root vertices of a folded blade do not generally
+        // average to its source midrib. Remove that residual offset.
+        const begin = b * 4
+        point
+          .fromBufferAttribute(dst.position, begin)
+          .lerp(side.fromBufferAttribute(dst.position, begin + 1), 0.5)
+        const move = fold.subVectors(pivot, point)
+        const { wind } = dst
+        const base = path.spray.vertex
+        for (let j = 4 * b; j < 4 * b + 4; j++) {
+          const tip = j >= 4 * b + 2
+          wind.copyAt(j, wind, base)
+          wind.setX(j, tip ? weight + 0.19 * (1 - weight) : weight)
+          if (!tip) {
+            point.fromBufferAttribute(dst.position, j).add(move)
+            dst.position.setXYZ(j, point.x, point.y, point.z)
+            dst.normal.setXYZ(j, normal.x, normal.y, normal.z)
+          }
         }
       }
     }

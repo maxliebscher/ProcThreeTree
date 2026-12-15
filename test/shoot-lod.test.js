@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { Triangle, Vector3 } from 'three'
 import assert from 'node:assert/strict'
 import {
   createTree,
@@ -299,5 +300,78 @@ test('open willow tips keep real leaves at close range within the same triangle 
     lod.dispose()
   }
   ordinary.dispose()
+  tree.dispose()
+})
+
+test('willow close-up keeps all four blade tiles and seats every petiole on a folded shoot', () => {
+  const options = rules({ ...willow, openGrown: true, resolution: 1024, barkResolution: 256 })
+  const smaller = rules({ ...options, resolution: 512 })
+  assert.notEqual(partKey('geometry', smaller), partKey('geometry', options))
+  const tree = createTree(options)
+  const source = tree.children[1].geometry
+  const islands = new Set()
+  for (let i = 0; i < source.attributes.uv.count; i++) {
+    const { uv } = source.attributes
+    assert.ok(uv.getX(i) > 0 && uv.getX(i) < 0.25)
+    islands.add(Math.floor(4 * uv.getY(i)))
+  }
+  assert.deepEqual([...islands].sort(), [0, 1, 2, 3])
+  const lod = createMeshLOD(tree, 0.075)
+  const g = lod.children[1].geometry
+  const { position, uv, wind } = g.attributes
+  const frames = getLeafTransforms(lod)
+  const blades = frames.filter((f) => f.kind === 'leaf')
+  const shoots = frames.filter((f) => f.kind === 'shoot')
+  assert.ok(blades.length && shoots.length)
+  const ranges = new Map()
+  // Each spray starts at zero flutter weight. Its final row winds at
+  // unit leverage. All preceding individual leaves use four vertices.
+  let start = 4 * blades.length
+  for (const shoot of shoots) {
+    const id = shoot.id - tree.stats.leaves
+    const [u, v, w, h] = shootTile(id, options)
+    assert.equal(h, 1)
+    let end = start
+    while (end < position.count && wind.getX(end) === 0) end++
+    const columns = end - start
+    assert.ok(columns === 2 || columns === 3)
+    while (end < position.count && wind.getX(end) > 0) end++
+    for (let i = start; i < end; i++) {
+      assert.ok(uv.getX(i) > u && uv.getX(i) < u + w)
+      assert.ok(uv.getY(i) > v && uv.getY(i) < v + h)
+    }
+    ranges.set(id, { start, end, columns })
+    start = end
+  }
+  assert.equal(start, position.count)
+  const a = new Vector3(),
+    b = new Vector3(),
+    point = new Vector3()
+  const triangle = new Triangle()
+  for (const [j, blade] of blades.entries()) {
+    const first = 4 * j
+    a.fromBufferAttribute(position, first)
+    b.fromBufferAttribute(position, first + 1)
+    const seat = a.lerp(b, 0.5)
+    assert.ok(seat.distanceTo(point.fromArray(blade.position)) < 2e-6)
+    const { start, end, columns } = ranges.get(source.rigLinks[2 * blade.id])
+    assert.equal(wind.getY(first), wind.getY(start))
+    assert.equal(wind.getZ(first), wind.getZ(start))
+    let error = Infinity
+    function measure(i, k, l) {
+      triangle.a.fromBufferAttribute(position, i)
+      triangle.b.fromBufferAttribute(position, k)
+      triangle.c.fromBufferAttribute(position, l)
+      triangle.closestPointToPoint(seat, point)
+      error = Math.min(error, point.distanceTo(seat))
+    }
+    for (let i = start; i < end - columns; i++) {
+      if ((i - start) % columns === columns - 1) continue
+      measure(i, i + 1, i + columns + 1)
+      measure(i, i + columns + 1, i + columns)
+    }
+    assert.ok(error < 2e-6, 'Detached willow leaf ' + blade.id)
+  }
+  lod.dispose()
   tree.dispose()
 })
