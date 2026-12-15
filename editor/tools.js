@@ -243,7 +243,7 @@ export function studioTools({
         profile: choice(['full', 'game', 'mobile']),
         count: number(1, 6, 'integer'),
         collision: choice(['none', 'trunk', 'branches']),
-        format: choice(['glb', 'gltf', 'obj']),
+        format: choice(['glb', 'glb-scenes', 'gltf', 'obj']),
       },
       run: lod,
     },

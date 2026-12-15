@@ -60,6 +60,8 @@ The recordings use four source trees and 100 positions from `Planting.csv`. The 
 | [Godot 4.8 (0:40)](https://youtu.be/A_GRCrj6N7k) | Assign a shared Area3D to Wind Area and set Force Magnitude. | [0:44](https://youtu.be/YPlR0Tr0738?t=44) |
 | [Blender 5.2 (0:40)](https://youtu.be/q_VGgTOiThQ) | Link mesh data and animate the example scene’s wind shape keys. | [1:00](https://youtu.be/YPlR0Tr0738?t=60) |
 
+[Load several LODs from one GLB with shared textures](docs/shared-lods.md) · [Wind moving between trees](docs/traveling-gusts.md)
+
 ## Tutorial 1 · Export an English Oak
 
 1. [Open English Oak with seed 413](https://samg-coder.github.io/ProcThreeTree/?species=English+Oak&seed=413). Change the height under **Shape → Trunk**, then select **Save** to keep an editable JSON recipe.

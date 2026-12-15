@@ -1178,6 +1178,7 @@ function lodPanel(root) {
     lod.format,
     [
       ['glb', 'GLB'],
+      ['glb-scenes', 'One GLB · shared textures'],
       ['gltf', 'glTF'],
       ['obj', 'OBJ + MTL'],
     ],

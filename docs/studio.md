@@ -476,7 +476,7 @@ Open **Lighting** and try Daylight, Sunset or Dark. Change the sun angle and sky
 2. Choose one of the [seven impostor methods](impostors.md) or **Mesh only**. **Full sphere** and **Latitude rows** support cameras below a model. **Advanced impostors** contains the capture, blend, lighting and map export controls.
 3. Click any level to preview its geometry. **Below** is the projected tree height as a percentage of the viewport. For example, 20% on a 1080p screen means 216 pixels. Enter descending values or click **Auto balance** to derive switches from the tree's triangle count and number of levels. Editing a value keeps it fixed across tree changes.
 4. Enable **Follow camera** and zoom out. **Switch buffer** adds hysteresis to avoid repeated swaps near a boundary. With a 20% switch and an 8% buffer, the higher level returns at 21.6%. Switching is discrete.
-5. Choose **Bundle format** and **Export LOD bundle**. The ZIP contains one file per mesh, `lod.json` with screen thresholds, bounds and triangle counts, `recipe.json` with the editor settings, and the selected atlas if enabled. Import the recipe to edit again. Use the [runtime example](rendering.md#screen-size-lods) to switch levels in Three.js.
+5. Choose **Bundle format** and **Export LOD bundle**. The ZIP contains [one GLB with shared textures](shared-lods.md) or one file per mesh, `lod.json` with screen thresholds, bounds and triangle counts, `recipe.json` with the editor settings, and the selected atlas if enabled. Import the recipe to edit again. Use the [runtime example](rendering.md#screen-size-lods) to switch levels in Three.js.
 
 ### Export a single asset
 

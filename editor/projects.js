@@ -33,7 +33,7 @@ function readLOD(data = {}) {
   impostorSettings(lod)
   if (
     ![0, 5, 8, 10, 15, 20, 25, 30].includes(lod.hysteresis) ||
-    !['glb', 'gltf', 'obj'].includes(lod.format) ||
+    !['glb', 'glb-scenes', 'gltf', 'obj'].includes(lod.format) ||
     !['none', 'trunk', 'branches'].includes(lod.collision) ||
     !Number.isInteger(lod.grid) ||
     lod.grid < 3 ||
