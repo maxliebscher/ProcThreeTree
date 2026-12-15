@@ -611,6 +611,13 @@ window.addEventListener('load', async () => {
   el('inspectOrgan').click()
   check(el('isolateShoot').parentElement.hidden, 'Full tree framing')
   el('matTab').click()
+  const foliagePanel = el('panel').querySelector('details[data-section="Foliage"]')
+  check(foliagePanel && !foliagePanel.open, 'Foliage materials start collapsed')
+  const opened = new Promise((resolve) =>
+    foliagePanel.addEventListener('toggle', resolve, { once: true }),
+  )
+  foliagePanel.querySelector('summary').click()
+  await opened
   check(el('panel').innerText.includes('Flower colour'), 'Missing flower colour')
   el('save').click()
   check(JSON.parse(await blob.text()).shape === 'flame', 'Lost mixed flower atlas')
@@ -618,6 +625,10 @@ window.addEventListener('load', async () => {
   profile.value = 'fan'
   profile.onchange()
   await idle()
+  check(
+    el('panel').querySelector('details[data-section="Foliage"]').open,
+    'Keep editing foliage after a profile change',
+  )
   check(el('panel').innerText.includes('New growth'), 'Profile did not update')
   el('save').click()
   check(JSON.parse(await blob.text()).shape === 'fan', 'Lost fan profile')

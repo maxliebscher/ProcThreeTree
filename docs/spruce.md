@@ -100,7 +100,7 @@ The [branchlet generator](../src/branchlet.js) shares a seeded layout across tex
 
 ## Editing the shoot
 
-Open **Shape → Inspect foliage** for a solid shoot. In the material editor, use **Shoot density** to vary the number of forks and needle sites, **Side bend** to curve the leader and **Needle rise** to change the angle along the twig. The native spruce bundle count is one. Pine defaults use two, three or five. **Bundle count** changes how many needles share a base. Changing leaf size scales the whole shoot, including the needles. For very small trees, the generator limits shoot length to a fraction of tree height.
+Open **Shape → Foliage → Inspect foliage** for a solid shoot. In the material editor, use **Shoot density** to vary the number of forks and needle sites, **Side bend** to curve the leader and **Needle rise** to change the angle along the twig. The native spruce bundle count is one. Pine defaults use two, three or five. **Bundle count** changes how many needles share a base. Changing leaf size scales the whole shoot, including the needles. For very small trees, the generator limits shoot length to a fraction of tree height.
 
 Selecting a spruce or a pine as the leaf source transfers the shoot layout. The host tree keeps its main branching habit. The generic needle shape and other conifer families keep their own profiles. The editor keeps the existing recipe keys, including `leafPairs` for shoot density. Re-export an existing recipe to update an older model.
 

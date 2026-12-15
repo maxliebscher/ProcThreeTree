@@ -5,7 +5,7 @@ const result = []
 for (const instanced of [false, true]) {
   const mat = new T.MeshBasicMaterial(),
     state = windUniforms()
-  windShader(mat, state, { value: 10 })
+  windShader(mat, state, { value: 10 }, '', true, () => 'rootPin')
   const src = {
     uniforms: {},
     vertexShader:
@@ -23,7 +23,9 @@ for (const instanced of [false, true]) {
   compile(
     gl.VERTEX_SHADER,
     (instanced ? '#define USE_INSTANCING\n' : '') +
-      src.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position;'),
+      src.vertexShader
+        .replace('attribute float rootPin;', 'in float rootPin;')
+        .replace('#include <begin_vertex>', 'vec3 transformed=position;'),
   )
   compile(gl.FRAGMENT_SHADER, 'out vec4 colour;void main(){colour=vec4(0.);}')
   gl.transformFeedbackVaryings(program, ['displaced'], gl.INTERLEAVED_ATTRIBS)
@@ -85,6 +87,8 @@ for (const instanced of [false, true]) {
     if (gl.getError() !== gl.NO_ERROR || !d.every(Number.isFinite)) throw Error('Gust feedback')
     return d[0]
   }
+  const pin = gl.getAttribLocation(program, 'rootPin')
+  if (pin < 0) throw Error('Missing root support attribute')
   let sync = 0,
     range = 0
   for (let i = 0; i < 16; i++) {
@@ -93,6 +97,11 @@ for (const instanced of [false, true]) {
       next = sample(5, t + 1)
     sync = Math.max(sync, Math.abs(here - next), Math.abs(sample(3, t, 8) - sample(3, t + 8, 8)))
     range = Math.max(range, Math.abs(here - sample(5, t)))
+    gl.vertexAttrib1f(pin, 1)
+    if (sample(0, t) !== 0 || sample(5, t + 1) !== 0) throw Error('Root moved in gust')
+    gl.vertexAttrib1f(pin, 0.5)
+    if (Math.abs(sample(0, t) - 0.25 * here) > 1e-6) throw Error('Root collar lost falloff')
+    gl.vertexAttrib1f(pin, 0)
   }
   if (sync > 1e-5 || range < 0.04)
     throw Error('Gust propagation ' + JSON.stringify({ instanced, sync, range }))

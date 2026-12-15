@@ -171,7 +171,7 @@ The [2D projects](https://github.com/SamG-Coder/ProcThreeTree/releases/download/
 
 ## Nature collections
 
-Select **Asset library → All categories → All nature collections** to [browse 140 new models](https://samg-coder.github.io/ProcThreeTree/?collection=nature). Use **Shape → Growth form** for a winter crown, storm damage, moss or snow. Open [**Shape → Roots**](docs/studio.md#surface-roots) to inspect the flare and adjust exposed roots. The original 428 preset IDs remain stable.
+Select **Asset library → All categories → All nature collections** to [browse 140 new models](https://samg-coder.github.io/ProcThreeTree/?collection=nature). Use **Shape → Growth form** for a winter crown, storm damage, moss or snow. Open [**Shape → Roots**](docs/studio.md#surface-roots) to inspect the flare and adjust exposed roots. Use [**Root site**](docs/studio.md#root-sites) to fit a tree or shrub to a slope, generated rocks or an imported mesh. The original 428 preset IDs remain stable.
 
 [![The new nature collections in catalogue order](docs/nature.webp)](docs/nature.md)
 
@@ -329,7 +329,7 @@ The 10 spruces and 44 true pines now follow their supporting branches. Spruces c
 
 [![Procedural oak, spruce, acacia, ginkgo and palm foliage with cherry, magnolia, pōhutukawa, wattle and apple details](docs/shoots-highlights-preview.webp)](docs/shoots.md)
 
-The flowering trees, [Apple Tree](https://samg-coder.github.io/ProcThreeTree/?species=Apple%20Tree) and Sweet Orange open with 3D blossoms or fruit throughout the crown. Use **Shape → Inspect foliage** on any of the 683 trees. Orbit a [spruce shoot](https://samg-coder.github.io/ProcThreeTree/?species=Blue%20Spruce&focus=foliage), open a [cherry blossom](https://samg-coder.github.io/ProcThreeTree/?species=Cherry%20Bloom&focus=bloom) or inspect an [apple](https://samg-coder.github.io/ProcThreeTree/?species=Apple%20Tree&focus=fruit). Turn off **Isolate selection** to see the branch. [Browse the first 105 foliage renders, 15 blooms, two fruits and reference notes](docs/shoots.md).
+The flowering trees, [Apple Tree](https://samg-coder.github.io/ProcThreeTree/?species=Apple%20Tree) and Sweet Orange open with 3D blossoms or fruit throughout the crown. Use **Shape → Foliage → Inspect foliage** on any of the 683 trees. Orbit a [spruce shoot](https://samg-coder.github.io/ProcThreeTree/?species=Blue%20Spruce&focus=foliage), open a [cherry blossom](https://samg-coder.github.io/ProcThreeTree/?species=Cherry%20Bloom&focus=bloom) or inspect an [apple](https://samg-coder.github.io/ProcThreeTree/?species=Apple%20Tree&focus=fruit). Turn off **Isolate selection** to see the branch. [Browse the first 105 foliage renders, 15 blooms, two fruits and reference notes](docs/shoots.md).
 
 [Monterey Cypress](https://samg-coder.github.io/ProcThreeTree/?species=Monterey%20Cypress) has its own [coastal growth controls](docs/studio.md#monterey-cypress). Hold the seed constant and change exposure to compare upright growth with sweeping, wind-pruned limbs.
 
@@ -377,7 +377,7 @@ Try **River Red Gum** with the **Windswept** growth form, or switch an **English
 | A static model | **Export → Wavefront mesh**, **Model + materials**, **3D model** or **Autodesk FBX** | OBJ, OBJ + MTL ZIP, GLB, glTF or FBX |
 | Other mesh formats | **Export → Misc** | USDZ, PLY or STL |
 | [Leaf attachments](docs/custom-leaves.md) | **Export → Misc → Leaf transforms** | JSON with stable IDs, bases, rotations and sizes per mesh LOD |
-| [Custom leaves](https://samg-coder.github.io/ProcThreeTree/?species=English+Oak&view=leaves) | **Shape → Custom leaves** | Draw a folded blade or import a GLB or OBJ. Export the blade or the tree as GLB. |
+| [Custom leaves](https://samg-coder.github.io/ProcThreeTree/?species=English+Oak&view=leaves) | **Shape → Foliage → Custom leaves** | Draw a folded blade or import a GLB or OBJ. Export the blade or the tree as GLB. |
 | [Unity, Unreal or Godot](docs/engines.md) | **Export → Engine plugins** | Mesh LODs, PBR maps, wind and optional collision in a `.treegen` file |
 | [Unreal Nanite](docs/engines.md#unreal) | **Export → Unreal Nanite** | Full source for the Unreal plugin to build a Nanite Static Mesh |
 | [Blender and BlenderCLI](docs/engines.md#blender) | **Engine plugins** or **Misc → BlenderCLI** | Editable meshes and packed materials via `.treegen` or `.ptt` |

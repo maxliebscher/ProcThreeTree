@@ -112,3 +112,20 @@ per step as a fraction of mean visible area. It checks area and motion
 separately. Read `samples` in the output, since a context may decline
 multisampling. A camera sweep measures a specific aliasing failure and
 does not measure frame rate.
+
+## Root budgets on a bank
+
+For a tree growing on a slope, try
+`rootSite: { slope: 19, heading: 175, exposure: 0.84, branching: 0.62 }`.
+The source mesh keeps its original rings. Reduced meshes keep the top and
+bottom of both ends and the ring under every lateral or descending root.
+The remaining rings follow the largest deviations of the four sides from
+a straight interpolation. The counting pass only needs the locked indices.
+
+Adding a prop keeps every longitudinal sample, including the stations on
+both sides of a ledge. Higher detail levels also keep the original sampling.
+Baked ground contact uses the slope and objects in the recipe. A game
+placing the same model on several differently eroded banks must still fit
+those instances to their own surfaces. Preserve `rootPin` (`_ROOTPIN` in
+glTF) when adding custom wind. It varies from 1 at the roots to 0 up the
+trunk, independently of absolute height.

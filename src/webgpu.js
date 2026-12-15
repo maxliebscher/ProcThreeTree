@@ -120,7 +120,14 @@ export function createWebGPUWindUniforms() {
 // GPU cluster pipeline keeps accurate deformed bounds and frustum culling.
 export function createTreeWindNode(
   state,
-  { height = 10, sway = true, flutter = false, useWindAttribute = false, meshlet = false } = {},
+  {
+    height = 10,
+    sway = true,
+    flutter = false,
+    useWindAttribute = false,
+    meshlet = false,
+    rootPin = false,
+  } = {},
 ) {
   const hUniform = uniform(Math.max(0.001, height))
   const tgAngle = (rate) => {
@@ -169,7 +176,9 @@ export function createTreeWindNode(
       If(state.strength.greaterThan(0), () => {
         const localPos = attribute('position', 'vec3')
         const offset = dot(vec2(pos.x, pos.z), vec2(0.21, 0.33))
-        const w = clamp(localPos.y.div(hUniform), 0, 1)
+        const w = clamp(localPos.y.div(hUniform), 0, 1).mul(
+          rootPin ? float(1).sub(attribute('rootPin', 'float')) : 1,
+        )
         const { gust, wake, rustle } = weather(
           sin(tgAngle(float(1.72)).add(offset)),
           sin(tgAngle(float(2.45)).add(localPos.y).add(offset)),
@@ -227,7 +236,9 @@ export function createTreeWindNode(
           .add(dot(vec2(pos.x, pos.z), vec2(0.35, 0.22))),
       )
 
-      const w = clamp(pos.y.div(hUniform), 0, 1)
+      const w = clamp(pos.y.div(hUniform), 0, 1).mul(
+        rootPin ? float(1).sub(attribute('rootPin', 'float')) : 1,
+      )
       const { gust, wake, rustle } = weather(
         source,
         sin(tgAngle(float(2.45)).add(pos.y).add(offset)),
@@ -399,6 +410,7 @@ export function upgradeTreeToWebGPU(tree, { meshlet = false, wind = true } = {})
           state && !isRigid(p)
             ? createTreeWindNode(state, {
                 height: p.height ?? 10,
+                rootPin: mesh.geometry.hasAttribute('rootPin'),
                 flutter: leaf,
                 useWindAttribute: !useClusters && mesh.geometry.hasAttribute('wind'),
                 meshlet: useClusters,

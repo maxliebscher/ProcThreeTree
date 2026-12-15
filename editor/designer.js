@@ -1,4 +1,5 @@
 import { section, choice } from './controls.js'
+import { heading, summaryValue } from './inspector.js'
 import { barkPreset, options, rules } from '../src/rules.js'
 import { foliageProfile } from '../src/foliage.js'
 import { supportsAutumn } from '../src/autumn.js'
@@ -34,14 +35,10 @@ const labels = {
 }
 const name = (v) => labels[v] ?? v[0].toUpperCase() + v.slice(1)
 const entries = (key) => options[key].map((v) => [v, name(v)])
-const expanded = new Set()
 function drawer(root, title, icon = 'Leaf') {
   const el = section(root, title, icon)
   el.classList.add('designer')
-  el.open = expanded.has(title)
-  el.ontoggle = () => {
-    if (el.isConnected) el.open ? expanded.add(title) : expanded.delete(title)
-  }
+  el.open = false
   return el
 }
 function note(box, text) {
@@ -108,7 +105,12 @@ export function materialDesigner(root, wood, p, { field, tint, commit }) {
     (v) => commit({ barkResolution: v }),
   )
   reset(structure, 'Restore species bark', () => commit(barkPreset(p.species, 'native')))
+  heading(root, 'Canopy')
   const foliage = section(root, 'Foliage', 'Leaf')
+  foliage.open = false
+  summaryValue(foliage, () =>
+    p.leafSource === 'native' ? 'This species' : (p.leafSource ?? 'This species'),
+  )
   foliage.classList.add('designer')
   foliage.insertAdjacentHTML('beforeend', '<div class="tiles" data-kind="leaf"></div>')
   const restore = (source) => {

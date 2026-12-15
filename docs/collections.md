@@ -6,7 +6,7 @@ Choose **Asset library → All categories → Nature expansion · 72** or choose
 
 ![All 72 models in nine labelled rows](collections.webp)
 
-Every link below selects the model and filters its collection. Choose **Shape → Mesh detail → Close-up** to see small features. Select **Game** or **Mobile** to preview the levels used at a distance. The editor builds the models from a seed, so changing the seed gives a different specimen.
+Every link below selects the model and filters its collection. Choose **Shape → Mesh & textures → Mesh detail → Close-up** to see small features. Select **Game** or **Mobile** to preview the levels used at a distance. The editor builds the models from a seed, so changing the seed gives a different specimen.
 
 ## [Landmark trees](https://samg-coder.github.io/ProcThreeTree/?collection=landmarkTrees)
 

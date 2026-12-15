@@ -18,6 +18,7 @@
     "fixture": "node scripts/engine-fixture.js",
     "test:bridge": "node test/bridge.js",
     "test:branches": "node test/branch-editor.js",
+    "test:roots": "node test/root-editor.js",
     "test:shader": "node test/shader-editor.js",
     "test:webgpu": "node test/webgpu-gpu.js",
     "test:sprites": "node test/sprite-editor.js",

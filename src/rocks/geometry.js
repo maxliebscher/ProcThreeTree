@@ -8,6 +8,10 @@ export function rockGeometry(p) {
   if (formations.includes(p.species)) return formation(p)
   return fragment(p, p.detail === 'closeup' ? 96 : 44)
 }
+// A smaller collision surface evaluated from the same seeded stone field.
+export function supportRock(p) {
+  return fragment(p, 16)
+}
 function fragment(p, n, deform) {
   const count = 6 * (n + 1) ** 2
   const pos = new Float32Array(count * 3),

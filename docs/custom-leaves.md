@@ -4,7 +4,7 @@
 
 ## Draw a blade or import a mesh
 
-1. Choose a tree or shrub with foliage. Set **Shape → Mesh detail** and open **Shape → Custom leaves**.
+1. Choose a tree or shrub with foliage. Set **Shape → Mesh & textures → Mesh detail** and open **Shape → Foliage → Custom leaves**.
 2. Drag from the bottom of the outline to the tip. The editor mirrors the edge, joins the samples and builds a folded mesh with UVs. Adjust **Fold** and **Leaf colour**.
 3. To use a model from another application, choose **Import leaf** and select a local OBJ or self-contained GLB. Point the tip along +Y and the width along X. Studio fits the first triangle mesh to the attachment dimensions and centres the bottom edge on the stem. The preview and custom GLBs use **Leaf colour**. Source textures, materials, skinning and animations are omitted.
 4. Select a mesh LOD above the preview. Orbit or zoom to inspect the result. The initial selection favours levels below 30,000 foliage attachments. For a dense import, the preview shows how many instances fit its four-million-triangle budget.

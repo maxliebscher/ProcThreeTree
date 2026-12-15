@@ -4,9 +4,24 @@ See [model formats and engine plugins](engines.md) for standalone OBJ, OBJ ZIP, 
 
 [Apple Tree](https://samg-coder.github.io/ProcThreeTree/?species=Apple%20Tree) · [Yellow Flag Iris](https://samg-coder.github.io/ProcThreeTree/?kind=flower&species=Yellow%20Flag%20Iris) · [Cherry Bloom](https://samg-coder.github.io/ProcThreeTree/?species=Cherry%20Bloom) · [Wood Millet](https://samg-coder.github.io/ProcThreeTree/?species=Wood%20Millet)
 
-Choose **Shape → Mesh detail → Close-up · 3D** for full geometry. The editor selects this by default for flowering trees, fruit trees and wildflowers in the full profile. **Inspect** moves the camera. **Isolate selection** hides surrounding geometry in the viewport and PNG capture. Model exports keep the complete plant at the selected profile’s LOD 0.
+Choose **Shape → Mesh & textures → Mesh detail → Close-up · 3D** for full geometry. The editor selects this by default for flowering trees, fruit trees and wildflowers in the full profile. **Inspect** moves the camera. **Isolate selection** hides surrounding geometry in the viewport and PNG capture. Model exports keep the complete plant at the selected profile’s LOD 0.
 
 ![Full Apple Tree and Yellow Flag Iris patch in the editor with inspection off](specimens.webp)
+
+## Root site placement
+
+After [fitting roots to the site](studio.md#root-sites), choose the output for your scene.
+
+| Output | Contents and coordinates |
+| --- | --- |
+| Regular mesh export | The plant with its fitted roots, with the planting point at the origin. Ground and props stay out of the file. |
+| **Roots → Export placement → Site GLB** | Tree, roots, ground plane and all support meshes in one scene. Imported props use a neutral material. |
+| **Tree in source space · GLB** | Select an imported prop first. This writes only the plant, transformed back to that file’s axes, units and position. Place it alongside the original textured prop, with the same scene transform. |
+| **Transforms** | Placement JSON with the ground normal, a point on the plane and both transform directions for each prop. |
+
+Tree space is in metres with +Y up. Each column-major 4×4 matrix `sourceToTree` maps a prop into tree space. Its inverse `treeToSource` places a regular tree export in that prop’s frame. The source-space GLB already includes this conversion. Applying it a second time will move the tree out of alignment.
+
+For a precise placement check in Godot, disable mesh compression on import. With [GLTFDocument](https://docs.godotengine.org/en/stable/classes/class_gltfdocument.html), pass `GLTFDocument.IMPORT_FLAG_FORCE_DISABLE_MESH_COMPRESSION` as the third argument to `append_from_file`. In the tilted OBJ example in `test/root-editor.js`, Godot 4.8’s maximum position difference across 285,390 vertices was 0.000408 source units with default compression and 0.00000271 with compression off. Error depends on the mesh bounds and source units.
 
 ## Sprites and animation sheets
 

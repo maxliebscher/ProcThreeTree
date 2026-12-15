@@ -20,7 +20,7 @@ The new trees follow the existing 640 asset IDs. Each preset sets representative
 
 ## Bark and leaf studies
 
-Open a preset and use **Material → Inspect bark** or **Shape → Inspect foliage**. The botanical names link to reference descriptions.
+Open a preset and use **Material → Inspect bark** or **Shape → Foliage → Inspect foliage**. The botanical names link to reference descriptions.
 
 | Preset | Botanical reference | Bark key | Detail to compare |
 | --- | --- | --- | --- |

@@ -1,0 +1,262 @@
+#tools #rootSite {
+  width: auto;
+  padding: 0 9px;
+  gap: 6px;
+}
+#tools #rootSite svg {
+  color: var(--accent);
+}
+#tools #rootSite:disabled {
+  display: none;
+}
+@container (max-width:730px) {
+  #tools #rootSite span {
+    display: none;
+  }
+  #tools #rootSite {
+    width: 30px;
+    padding: 0;
+  }
+}
+@container (max-width:455px) {
+  #tools button,
+  #tools #rootSite,
+  #tools #styleGraph,
+  #tools #drawBranches {
+    width: clamp(21px, 7.65cqw, 29px);
+    padding-inline: 0;
+  }
+  #tools {
+    gap: 1px;
+  }
+}
+.plantCursor {
+  cursor: crosshair;
+}
+.siteTitle h3,
+.siteTitle,
+.siteBar,
+.siteMinor,
+.siteAdd,
+.siteProps button,
+#siteLauncher {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.sitePanel {
+  padding: 18px var(--pad) 12px;
+}
+.siteTitle {
+  justify-content: space-between;
+  margin: 0 0 14px;
+}
+.siteTitle h3 {
+  font-size: 16px;
+  font-weight: 640;
+  margin: 0;
+}
+.siteTitle svg,
+#siteLauncher svg {
+  color: var(--accent);
+}
+.siteTitle small,
+.sitePanel p,
+.siteProps small {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+.siteTitle small {
+  display: block;
+  margin-top: 3px;
+}
+.sitePanel p {
+  margin: 10px 0 0;
+}
+.sitePanel button:where(:not(.inspectorHeading button)),
+#siteLauncher {
+  font-size: 12px;
+  gap: 6px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  min-height: 32px;
+}
+.sitePanel button svg,
+#siteLauncher svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.sitePanel button:is(.active, .selected),
+.sitePanel button:hover:not(:disabled),
+#siteLauncher:hover {
+  background: var(--soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.sitePanel #siteDone,
+.sitePanel #addProp,
+.sitePanel #importProp:only-of-type {
+  background: var(--accent);
+  color: var(--base);
+  border-color: var(--accent);
+}
+.sitePanel #siteDone svg {
+  color: inherit;
+}
+.sitePanel #siteDone:hover,
+.sitePanel #addProp:hover {
+  background: var(--accent);
+  color: var(--base);
+  filter: brightness(1.12);
+}
+.siteSection {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.siteSection .field:last-child {
+  margin-bottom: 0;
+}
+.siteBar > button,
+.siteMinor > button {
+  flex: 1;
+}
+.siteBar #hideSite,
+.siteBar #showCrown,
+.siteMinor #deleteProp {
+  flex: 0 0 34px;
+}
+.sitePanel .siteAdd .choiceFace {
+  flex: 1;
+}
+.sitePanel .siteAdd .choiceFace select {
+  width: 100%;
+}
+.siteMinor {
+  gap: 5px;
+}
+.siteMinor button {
+  font-size: 11.5px;
+  min-height: 29px;
+  border-color: transparent;
+  color: var(--muted);
+  padding: 0 4px;
+}
+.siteMinor #deleteProp:hover {
+  background: var(--well);
+  color: #cc6042;
+}
+.siteAdd select {
+  flex: 1;
+  width: 70px;
+}
+.siteAdd {
+  gap: 5px;
+}
+.siteAdd button {
+  padding: 0 7px;
+}
+.siteProps {
+  max-height: 155px;
+  overflow: auto;
+  display: grid;
+  gap: 4px;
+}
+.siteProps:not(:empty) {
+  margin-bottom: 9px;
+}
+.siteProps button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.siteProps span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.siteProps small {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.siteTransform {
+  margin-top: 7px;
+}
+.siteVector {
+  display: grid;
+  grid-template-columns: 56px repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  align-items: center;
+  font-size: 11px;
+  margin: 6px 0;
+  color: var(--muted);
+}
+.siteVector label {
+  display: flex;
+  align-items: center;
+  font-size: 10px;
+  gap: 3px;
+  font-weight: 580;
+}
+.siteVector input {
+  width: 100%;
+  min-width: 0;
+  padding: 5px 1px;
+  border-radius: 5px;
+  background: var(--well);
+  text-align: center;
+  color: var(--ink);
+  font:
+    11px 'IBM Plex Mono',
+    monospace;
+  border: 1px solid var(--line);
+}
+.siteVector input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.siteSection p + .siteBar,
+.sitePanel #alignToSource {
+  margin-top: 11px;
+}
+.sitePanel #clearSite,
+.sitePanel #alignToSource,
+.sitePanel > #importProp,
+#siteLauncher {
+  width: 100%;
+}
+.sitePanel #clearSite {
+  margin: 12px 0;
+  color: var(--muted);
+}
+.sitePresets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0 10px;
+}
+.sitePresets button {
+  flex-direction: column;
+  min-height: 76px;
+  background: var(--well);
+  font-weight: 560;
+}
+.sitePresets button svg {
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+}
+#siteLauncher {
+  margin: 10px 0 0;
+  background: var(--well);
+  min-height: 36px;
+}
+#siteLauncher small {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+}
+.sitePanel .siteIntro {
+  font-size: 12.5px;
+  color: var(--label);
+}

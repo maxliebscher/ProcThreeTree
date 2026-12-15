@@ -176,15 +176,32 @@ export function shadeGeometry(graph, result) {
         c[i + 1] = tone.r[t + 1]
         c[i + 2] = tone.r[t + 2]
       }
-      if (shape) {
+      const pin = g.attributes.rootPin?.getX(i / 3) ?? 0
+      if (shape && pin < 1) {
+        const before = pin ? p.slice(i, i + 3) : null
+        const normal = pin ? n.slice(i, i + 3) : null
         shape.transform(p, i)
         shape.normal(n, i)
+        if (pin) {
+          for (let j = 0; j < 3; j++) {
+            p[i + j] += (before[j] - p[i + j]) * pin
+            n[i + j] += (normal[j] - n[i + j]) * pin
+          }
+          const len = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1
+          for (let j = 0; j < 3; j++) n[i + j] /= len
+        }
       }
     }
     if (shape) {
       if (g.leafFrames) shape.frames(g.leafFrames)
       for (const [key, v] of Object.entries(g.userData))
-        if (key.endsWith('Focus') && Array.isArray(v) && v.length >= 3) shape.transform(v, 0)
+        if (
+          key.endsWith('Focus') &&
+          !(key === 'rootFocus' && g.userData.rootSite) &&
+          Array.isArray(v) &&
+          v.length >= 3
+        )
+          shape.transform(v, 0)
       for (const site of g.userData.epiphytes ?? []) if (site.root) shape.transform(site.root, 0)
       g.computeBoundingBox()
       g.computeBoundingSphere()

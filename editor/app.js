@@ -13,6 +13,8 @@ import { setupPickers } from './picker.js'
 import { materialDesigner } from './designer.js'
 import { organShape } from '../src/designer.js'
 import { supportsSurfaceRoots } from '../src/surface-roots.js'
+import { rootEditor, canPlant } from './root-editor.js'
+import { heading, organize, summaryValue } from './inspector.js'
 import { inspectAtlas } from './atlas-inspector.js'
 import { impostorPanel, systemNames } from './impostors.js'
 import { impostorSettings, impostorDefaults } from '../src/impostor-settings.js'
@@ -229,7 +231,7 @@ $('trueScale').onclick = () => {
   pair.scale(true)
   resetView(0)
 }
-let timeline, pencil
+let timeline, pencil, siteEditor
 let current = Promise.resolve(),
   fitRequested = false
 const ready = async () => {
@@ -546,7 +548,12 @@ function focusBark() {
     // Leave space for the toolbar in front of the nearest roots.
     controls.target.fromArray(rootFocus)
     r = Math.max(rootFocus[1] * 5, rootFocus[3]) / T.MathUtils.clamp(camera.aspect, 1, 1.22)
-    view.set(0.86, 0.76, 1)
+    if (siteEditor?.editing) {
+      r *= 0.77
+      view.set(0.64, 0.65, 1)
+      controls.target.y =
+        -(tree.children[0].geometry.userData.rootSite?.seat ?? 0) * 0.52 + tree.parameters.radius * 0.5
+    } else view.set(0.86, 0.76, 1)
   }
   camera.position
     .copy(controls.target)
@@ -773,6 +780,7 @@ function rebuild(fit = false) {
         scene.add(tree)
       }
       pencil?.refresh(tree)
+      siteEditor.sync(tree)
       $('shaderGraph').disabled = !tree.recipe.shader
       $('styleGraph').classList.toggle('lit', !!tree.recipe.shader)
       $('styleGraph').title = tree.recipe.shader
@@ -798,7 +806,7 @@ function rebuild(fit = false) {
         if (
           fitRequested ||
           (barkView === 'join' && result.changed.includes('geometry')) ||
-          focus.some((v, i) => v !== previousFocus?.[i])
+          (focus.some((v, i) => v !== previousFocus?.[i]) && !siteEditor.editing)
         )
           focusBark()
       } else if (plantFocus && (isPatchMesh(recipe) || isTreeMesh(recipe)) && lod.profile === 'full') {
@@ -810,6 +818,7 @@ function rebuild(fit = false) {
         if (Math.abs(controls.getDistance() - reference.distance) > 1e-6) scaleMenu.value = 'custom'
       }
       fitRequested = false
+      siteEditor.built()
       relight()
       if (atlasView) recapture()
       else showMesh()
@@ -870,7 +879,7 @@ function apply(next, save = true) {
   const clean = rules(next)
   if (save) record()
   recipe = clean
-  rebuild(!pencil?.active || tree?.recipe.species !== clean.species)
+  rebuild((!pencil?.active && !siteEditor?.editing) || tree?.recipe.species !== clean.species)
   syncLibrary()
   inspector()
   history()
@@ -925,6 +934,7 @@ function openAsset(item) {
       recipe.branchSketch?.trunk && { branchSketch: recipe.branchSketch }),
     ...(item.isTree && recipe.epiphytes && { epiphytes: recipe.epiphytes }),
     ...(item.isTree && recipe.growth && { growth: recipe.growth }),
+    ...((item.isTree || item.kind === 'shrub') && recipe.rootSite && { rootSite: recipe.rootSite }),
     ...variantRecipe(item, $('plantVariant').value),
     ...(isCard(name) && { planes: recipe.planes ?? initialPlanes }),
     detail: specimenDetail(name),
@@ -1258,6 +1268,8 @@ function scenePanel(root) {
     $('enablePath').onclick = traceMode
     if (!isRigid(recipe)) {
       const windBox = section(root, 'Shader wind', 'Wind')
+      windBox.open = false
+      summaryValue(windBox, () => 'Strength ' + windSettings.strength)
       const hint = document.createElement('p')
       hint.textContent =
         'Adjust to preview wind on the mesh. Export Shader wind for the GLB and Three.js code.'
@@ -1379,6 +1391,7 @@ function scenePanel(root) {
   field(lighting, 'Sun radius', 'sunSize', 0.1, '°', settings, [0.1, 15])
   field(lighting, 'Exposure', 'exposure', 0.1, 'EV', settings, [-3, 3])
   const sampling = section(root, 'Path tracing', 'Layers2')
+  sampling.open = false
   for (const [label, key, values, unit] of [
     ['Samples', 'samples', [8, 16, 32, 64, 128, 256, 512], ' spp'],
     ['Bounces', 'bounces', [1, 2, 3, 4, 5, 6, 8], ''],
@@ -1424,13 +1437,34 @@ function scenePanel(root) {
 }
 
 function inspector() {
+  renderInspector()
+  const kind = assetKind[recipe.species] ?? 'tree'
+  const scope =
+    siteEditor?.editing && tab === 'shape'
+      ? 'rootSite'
+      : tab === 'scene'
+        ? path.active
+          ? 'trace'
+          : 'scene'
+        : tab + '/' + kind
+  $('resetbar').hidden = scope === 'rootSite'
+  organize($('panel'), scope)
+}
+function renderInspector() {
   timeline?.pause()
   timeline = null
   $('seedRow').hidden = tab !== 'shape'
   const root = $('panel')
   root.replaceChildren()
   for (const id of ['shape', 'mat', 'imp', 'scene']) $(id + 'Tab').classList.toggle('active', id === tab)
-  if (tab === 'scene') return scenePanel(root)
+  if (tab === 'shape' && siteEditor?.panel(root)) {
+    $('seedRow').hidden = true
+    return
+  }
+  if (tab === 'scene') {
+    heading(root, path.active ? 'Render' : 'Viewport')
+    return scenePanel(root)
+  }
   if (tab === 'mat' || (recipe.shader && tab === 'shape')) {
     const button = document.createElement('button')
     button.className = 'grassLaunch shaderLaunch'
@@ -1493,11 +1527,26 @@ function inspector() {
         (v) => {
           record()
           recipe.habit = v
+          if (v === 'uprooted') delete recipe.rootSite
+          inspector()
           rebuild(true)
         },
       )
+    root.append(habit)
+    heading(root, kind === 'tree' || kind === 'shrub' ? 'Structure' : 'Geometry')
+    const meshSettings = section(root, 'Mesh & textures', 'Layers2')
+    meshSettings.id = 'meshSettings'
+    meshSettings.open = false
+    summaryValue(
+      meshSettings,
+      () =>
+        titleCase(lod.profile === 'full' ? recipe.detail : lod.profile) +
+        ' · ' +
+        recipe.resolution +
+        ' px',
+    )
     choice(
-      habit,
+      meshSettings,
       'Mesh detail',
       lod.profile === 'full' ? recipe.detail : lod.profile,
       [
@@ -1508,14 +1557,14 @@ function inspector() {
       selectDetail,
     )
     if (!recipe.asset && !recipe.planes) {
-      const advanced = document.createElement('details')
-      advanced.innerHTML = `<summary>${svg('SlidersHorizontal')}Advanced mesh${svg('ChevronDown')}</summary>`
-      habit.append(advanced)
+      const advanced = section(meshSettings, 'Advanced mesh', 'SlidersHorizontal')
+      advanced.open = false
+      advanced.className = 'subSettings'
       field(advanced, 'Along curve', 'curveRes', 0.01, '×')
       field(advanced, 'Ring profile', 'ringRes', 0.01, '×')
     }
     choice(
-      habit,
+      meshSettings,
       'Texture size',
       recipe.resolution,
       options.resolution.map((v) => [v, v + ' × ' + v]),
@@ -1525,7 +1574,6 @@ function inspector() {
         rebuild()
       },
     )
-    root.append(habit)
     const sketch = recipe.branchSketch
     if (sketch) {
       const edit = document.createElement('button')
@@ -1536,22 +1584,17 @@ function inspector() {
         (sketch.trunk ? 'Trunk · ' : '') + count + (count === 1 ? ' branch' : ' branches')
       edit.disabled = recipe.habit === 'uprooted'
       edit.onclick = () => pencil.start()
-      root.append(edit)
+      habit.append(edit)
     }
-    if (!recipe.asset && !recipe.planes) {
-      const custom = document.createElement('button')
-      custom.id = 'customLeaves'
-      custom.setAttribute('aria-haspopup', 'dialog')
-      custom.innerHTML = svg('Leaf') + 'Custom leaves <span>Draw or import</span>'
-      custom.onclick = openLeaves
-      root.append(custom)
-    }
-    root.append(
+    const reference = document.createElement('div')
+    reference.className = 'referenceRow'
+    reference.append(
       studyButton(recipe.species, async () => {
         if (!(await ready()) || document.querySelector('dialog[open]')) return
         reviewStudy(tree, notify)
       }),
     )
+    if (kind !== 'tree' && kind !== 'shrub') root.append(reference)
     if (recipe.asset === 'nature') {
       const shape = section(root, 'Dimensions and form', 'Leaf')
       field(shape, 'Height', 'height', 0.001, 'm')
@@ -1572,13 +1615,6 @@ function inspector() {
       field(form, 'Porosity', 'pores')
       return
     }
-    if (kind === 'tree')
-      inspection(
-        habit,
-        floweringShape(organShape(recipe)) || fruitShape(organShape(recipe)) || recipe.organ === 'cone'
-          ? ['leaf', 'organ']
-          : ['leaf'],
-      )
     if (card) {
       const patch = section(
         root,
@@ -1605,7 +1641,96 @@ function inspector() {
       field(patch, 'Variation', 'variation')
       return
     }
+    if (!sketch?.trunk && recipe.species === 'Monterey Cypress') {
+      const coast = section(root, 'Coastal growth', 'Wind')
+      field(coast, 'Exposure', 'coastalExposure')
+      field(coast, 'Wind direction', 'windAngle', 1, '°')
+    }
+    const trunk = section(root, kind === 'shrub' ? 'Stems' : 'Trunk', 'TreeDeciduous')
+    trunk.open = !!sketch?.trunk
+    summaryValue(trunk, () => Number(recipe.height.toFixed(2)) + ' m tall')
+    field(trunk, sketch?.trunk ? 'Scale height' : 'Height', 'height', kind === 'shrub' ? 0.01 : 0.1, 'm')
+    field(trunk, 'Base radius', 'radius', kind === 'shrub' ? 0.001 : 0.01, 'm')
+    if (!sketch?.trunk) {
+      field(trunk, 'Bend', 'bend')
+      field(trunk, 'Lean', 'lean')
+      const variance = section(trunk, 'Noise and smoothing', 'SlidersHorizontal')
+      variance.className = 'subSettings'
+      variance.open = false
+      field(variance, 'Trunk noise', 'trunkNoise')
+      field(variance, 'Noise scale', 'trunkNoiseScale')
+      field(variance, 'Path smooth', 'trunkSmooth')
+    }
+    if (canPlant(recipe)) {
+      const roots = section(root, 'Roots', 'GitFork')
+      roots.open = false
+      summaryValue(roots, () =>
+        recipe.rootSite
+          ? recipe.rootSite.slope +
+            '° · ' +
+            recipe.rootSite.props.length +
+            ' ' +
+            (recipe.rootSite.props.length === 1 ? 'prop' : 'props')
+          : 'Flare ' + Number(recipe.flare.toFixed(2)),
+      )
+      field(roots, 'Root flare', 'flare')
+      const standard = kind === 'tree' && supportsSurfaceRoots(recipe.species, recipe.habit)
+      if (!recipe.rootSite && standard) field(roots, 'Surface roots', 'surfaceRoots')
+      roots.insertAdjacentHTML(
+        'beforeend',
+        '<button id="siteLauncher">' +
+          svg('Sprout') +
+          'Root site<small>' +
+          (recipe.rootSite ? 'Edit placement' : 'Props & slope') +
+          '</small></button>',
+      )
+      $('siteLauncher').onclick = siteEditor.enter
+      if (recipe.rootSite || standard) {
+        roots.insertAdjacentHTML(
+          'beforeend',
+          '<div class="inspection"><button id="inspectRoots"></button></div>',
+        )
+        $('inspectRoots').onclick = () => inspectWood('roots')
+      }
+      barkButton()
+    } else field(trunk, 'Root flare', 'flare')
+    if (!sketch?.trunk) {
+      const branch = section(root, 'Branches', 'GitFork')
+      branch.open = false
+      summaryValue(branch, () => recipe.branches + ' · ' + recipe.forks + ' forks')
+      field(branch, 'Branches', 'branches', 1)
+      field(branch, 'Forks per branch', 'forks', 1)
+      field(branch, 'Crown start', 'start')
+      field(branch, 'Spread', 'spread')
+      field(branch, 'Upward growth', 'lift')
+      field(branch, 'Twist', 'twist')
+      field(branch, 'Irregularity', 'irregularity')
+      field(branch, 'Tip radius', 'tipRadius', 0.001)
+    }
+    const leaves = section(root, 'Foliage', 'Leaf')
+    leaves.open = false
+    summaryValue(leaves, () => 'Density ' + Number(recipe.density.toFixed(2)))
+    if (kind === 'tree')
+      inspection(
+        leaves,
+        floweringShape(organShape(recipe)) || fruitShape(organShape(recipe)) || recipe.organ === 'cone'
+          ? ['leaf', 'organ']
+          : ['leaf'],
+      )
+    field(leaves, 'Density', 'density')
+    if (recipe.leafOpacity != null) field(leaves, 'Leaf opacity', 'leafOpacity', 1, '%')
+    field(leaves, 'Leaf scale', 'leafSize', 0.01)
+    field(leaves, 'Droop', 'droop')
+    if (!recipe.asset && !recipe.planes) {
+      const custom = document.createElement('button')
+      custom.id = 'customLeaves'
+      custom.setAttribute('aria-haspopup', 'dialog')
+      custom.innerHTML = svg('Leaf') + 'Custom leaves <span>Draw or import</span>'
+      custom.onclick = openLeaves
+      leaves.append(custom)
+    }
     if (kind === 'tree') {
+      heading(root, 'Growth and attachments')
       timeline = growthPanel(root, recipe, {
         begin: record,
         commit: flush,
@@ -1618,97 +1743,53 @@ function inspector() {
           pending = setTimeout(() => rebuild(true), 110)
         },
       })
-    }
-    if (!sketch?.trunk && recipe.species === 'Monterey Cypress') {
-      const coast = section(root, 'Coastal growth', 'Wind')
-      field(coast, 'Exposure', 'coastalExposure')
-      field(coast, 'Wind direction', 'windAngle', 1, '°')
-    }
-    const trunk = section(root, kind === 'shrub' ? 'Stems' : 'Trunk', 'TreeDeciduous')
-    field(trunk, sketch?.trunk ? 'Scale height' : 'Height', 'height', kind === 'shrub' ? 0.01 : 0.1, 'm')
-    field(trunk, 'Base radius', 'radius', kind === 'shrub' ? 0.001 : 0.01, 'm')
-    if (!sketch?.trunk) {
-      field(trunk, 'Bend', 'bend')
-      field(trunk, 'Trunk noise', 'trunkNoise')
-      field(trunk, 'Noise scale', 'trunkNoiseScale')
-      field(trunk, 'Path smooth', 'trunkSmooth')
-      field(trunk, 'Lean', 'lean')
-    }
-    if (kind === 'tree' && supportsSurfaceRoots(recipe.species, recipe.habit)) {
-      const roots = section(root, 'Roots', 'GitFork')
-      field(roots, 'Root flare', 'flare')
-      field(roots, 'Surface roots', 'surfaceRoots')
-      roots.insertAdjacentHTML(
-        'beforeend',
-        '<div class="inspection"><button id="inspectRoots"></button></div>',
-      )
-      $('inspectRoots').onclick = () => inspectWood('roots')
-      barkButton()
-    } else field(trunk, 'Root flare', 'flare')
-    if (!sketch?.trunk) {
-      const branch = section(root, 'Branches', 'GitFork')
-      field(branch, 'Branches', 'branches', 1)
-      field(branch, 'Forks per branch', 'forks', 1)
-      field(branch, 'Crown start', 'start')
-      field(branch, 'Spread', 'spread')
-      field(branch, 'Upward growth', 'lift')
-      field(branch, 'Twist', 'twist')
-      field(branch, 'Irregularity', 'irregularity')
-      field(branch, 'Tip radius', 'tipRadius', 0.001)
-    }
-    const leaves = section(root, 'Foliage', 'Leaf')
-    field(leaves, 'Density', 'density')
-    if (recipe.leafOpacity != null) field(leaves, 'Leaf opacity', 'leafOpacity', 1, '%')
-    field(leaves, 'Leaf scale', 'leafSize', 0.01)
-    field(leaves, 'Droop', 'droop')
-    const crownToggle = (key, label, enabled, title, disabled) => {
-      root.insertAdjacentHTML(
-        'beforeend',
-        `<section class="growth"><button class="growthToggle" id="${key}" role="switch" aria-checked="${!!recipe[key]}" ${enabled ? '' : 'disabled'}>${svg('Leaf')}${label}<span></span></button></section>`,
-      )
-      const toggle = $(key)
-      toggle.title = enabled ? title : disabled
-      toggle.onclick = () => {
-        record()
-        if (recipe[key]) delete recipe[key]
-        else recipe[key] = true
-        toggle.setAttribute('aria-checked', String(!!recipe[key]))
-        rebuild()
+      const crownToggle = (key, label, enabled, title, disabled) => {
+        root.insertAdjacentHTML(
+          'beforeend',
+          `<section class="growth"><button class="growthToggle" id="${key}" role="switch" aria-checked="${!!recipe[key]}" ${enabled ? '' : 'disabled'}>${svg('Leaf')}${label}<span></span></button></section>`,
+        )
+        const toggle = $(key)
+        toggle.title = enabled ? title : disabled
+        toggle.onclick = () => {
+          record()
+          if (recipe[key]) delete recipe[key]
+          else recipe[key] = true
+          toggle.setAttribute('aria-checked', String(!!recipe[key]))
+          rebuild()
+        }
       }
-    }
-    if (recipe.species === 'English Oak' || recipe.species === 'Weeping Willow')
-      crownToggle(
-        'openGrown',
-        'Open-grown crown',
-        supportsOpenCrown(recipe),
-        'Spread into major boughs and heal dead stubs around old branch scars',
-        'Available on standing trees without pollarding, branch sketches or age controls',
-      )
-    if (recipe.species === 'Weeping Willow')
-      crownToggle(
-        'shootLOD',
-        'Hanging shoot LODs',
-        shootAtlas({ ...recipe, shootLOD: true }),
-        'Group leaves on each willow stem at game and mobile detail',
-        'Select a native willow without pollarding, branch sketches, custom organs or epiphytes',
-      )
-    if (supportsMatureBark(recipe))
-      crownToggle(
-        'matureBark',
-        'Mature bark',
-        nativeBark(recipe),
-        'Vary grain, fissures and exposed ridges along the stem',
-        'Select this species’ native bark and texture family',
-      )
-    if (supportsSpray(recipe))
-      crownToggle(
-        'sprayLOD',
-        'Leaf spray LODs',
-        sprayAtlas({ ...recipe, sprayLOD: true }),
-        'Keep foliage attached to the supporting twig at game and mobile detail',
-        'Use native leaves without pollarding, custom organs, branch sketches or epiphytes',
-      )
-    if (kind === 'tree') {
+      if (recipe.species === 'English Oak' || recipe.species === 'Weeping Willow')
+        crownToggle(
+          'openGrown',
+          'Open-grown crown',
+          supportsOpenCrown(recipe),
+          'Spread into major boughs and heal dead stubs around old branch scars',
+          'Available on standing trees without pollarding, branch sketches or age controls',
+        )
+      if (recipe.species === 'Weeping Willow')
+        crownToggle(
+          'shootLOD',
+          'Hanging shoot LODs',
+          shootAtlas({ ...recipe, shootLOD: true }),
+          'Group leaves on each willow stem at game and mobile detail',
+          'Select a native willow without pollarding, branch sketches, custom organs or epiphytes',
+        )
+      if (supportsMatureBark(recipe))
+        crownToggle(
+          'matureBark',
+          'Mature bark',
+          nativeBark(recipe),
+          'Vary grain, fissures and exposed ridges along the stem',
+          'Select this species’ native bark and texture family',
+        )
+      if (supportsSpray(recipe))
+        crownToggle(
+          'sprayLOD',
+          'Leaf spray LODs',
+          sprayAtlas({ ...recipe, sprayLOD: true }),
+          'Keep foliage attached to the supporting twig at game and mobile detail',
+          'Use native leaves without pollarding, custom organs, branch sketches or epiphytes',
+        )
       const rebuildSoon = (done) => {
         clearTimeout(pending)
         if (done) return rebuild()
@@ -1727,7 +1808,9 @@ function inspector() {
         change: rebuildSoon,
       })
     }
+    root.append(reference)
   } else if (tab === 'mat') {
+    heading(root, kind === 'tree' || kind === 'shrub' ? 'Wood' : 'Surface')
     if (recipe.asset === 'nature') {
       const surface = section(root, 'Surface', 'Leaf')
       surface.insertAdjacentHTML('beforeend', '<div class="tiles" data-kind="leaf"></div>')
@@ -1788,6 +1871,7 @@ function inspector() {
       return
     }
     const wood = section(root, 'Bark', 'TreePine')
+    summaryValue(wood, () => titleCase(recipe.barkType))
     wood.insertAdjacentHTML('beforeend', '<div class="tiles" data-kind="bark"></div>')
     wood.insertAdjacentHTML(
       'beforeend',
@@ -1800,20 +1884,19 @@ function inspector() {
       field,
       tint,
       commit: (patch) => {
-        const scroll = root.scrollTop
-        const open = [...root.querySelectorAll('details')].map((el) => el.open)
+        const scroll = $('scroll').scrollTop
         record()
         Object.assign(recipe, patch)
         if ('barkSource' in patch || 'leafSource' in patch) syncLibrary()
         inspector()
-        root.querySelectorAll('details').forEach((el, i) => {
-          if (i < open.length) el.open = open[i]
-        })
-        root.scrollTop = scroll
+        $('scroll').scrollTop = scroll
         rebuild()
       },
     })
+    heading(root, 'Output')
     const textures = section(root, 'Textures', 'Images')
+    textures.open = false
+    summaryValue(textures, () => recipe.resolution + ' px')
     choice(
       textures,
       'Resolution',
@@ -1827,7 +1910,9 @@ function inspector() {
     )
     previews()
   } else {
+    heading(root, 'Mesh levels')
     if (!lodPanel(root)) return
+    heading(root, 'Impostor')
     const updatePreview = (key) => {
       if (!atlas) return
       if (key) atlas.settings[key] = bake[key]
@@ -1882,6 +1967,7 @@ function inspector() {
 for (const id of ['shape', 'mat', 'imp', 'scene'])
   $(id + 'Tab').onclick = () => {
     flush()
+    if (siteEditor?.editing) siteEditor.close()
     tab = id
     inspector()
     $('scroll').scrollTop = 0
@@ -2069,7 +2155,7 @@ $('file').onchange = async (e) => {
   try {
     const file = e.target.files[0]
     if (!file) return
-    if (file.size > maxProjectFileSize) throw Error('Choose a recipe up to 512 KiB.')
+    if (file.size > maxProjectFileSize) throw Error('Choose a recipe up to 3 MiB.')
     await openProject(readProject(JSON.parse(await file.text())))
   } catch (error) {
     notify(error instanceof SyntaxError ? 'Choose a valid TreeGen JSON file.' : error.message)
@@ -2077,6 +2163,49 @@ $('file').onchange = async (e) => {
     e.target.value = ''
   }
 }
+siteEditor = rootEditor({
+  scene,
+  ground,
+  camera,
+  renderer,
+  controls,
+  getRecipe: () => recipe,
+  getTree: () => tree,
+  ready,
+  notify,
+  begin: record,
+  canView: () => !woods.active && !pair.active && !path.active && !quad && !chain,
+  redraw: inspector,
+  invalidate,
+  filename,
+  open() {
+    meshMode()
+    tab = 'shape'
+    main.classList.remove('clean')
+    $('inspector').classList.add('open')
+    inspector()
+    $('scroll').scrollTop = 0
+  },
+  focus() {
+    barkView = 'roots'
+    focusBark()
+  },
+  leave() {
+    flush()
+    inspector()
+    $('scroll').scrollTop = 0
+    if (barkView === 'roots') resetView()
+    showMesh()
+  },
+  update(site, complete) {
+    recipe = { ...recipe }
+    if (site) recipe.rootSite = site
+    else delete recipe.rootSite
+    clearTimeout(pending)
+    if (complete) rebuild()
+    else pending = setTimeout(() => rebuild(), 85)
+  },
+})
 let resumeSpin, resumeWind
 pencil = branchEditor({
   camera,
@@ -2090,6 +2219,7 @@ pencil = branchEditor({
     invalidate()
   },
   enter() {
+    if (siteEditor.editing) siteEditor.close()
     meshMode()
     if (barkView || plantFocus) resetView(0)
     resumeSpin = controls.autoRotate
@@ -2384,15 +2514,20 @@ history()
 function renderSpecimen() {
   const model = quad ?? chain?.children[chain.currentLevel] ?? preview ?? tree
   const [wood, crown] = tree.children
-  if (pencil.active && (pencil.blank || pencil.wood)) {
+  if (siteEditor.isolate || (pencil.active && (pencil.blank || pencil.wood))) {
     const previousWood = wood.visible,
       previousCrown = crown.visible,
       contact = ground.contact.visible
+    const { start, count } = wood.geometry.drawRange
     try {
       crown.visible = false
+      const roots = wood.geometry.userData.rootSite
+      if (siteEditor.isolate && roots && !['knees', 'aerial'].includes(roots.type))
+        wood.geometry.setDrawRange(0, roots.indexCount)
       if (pencil.blank) ground.contact.visible = wood.visible = false
       return drawMesh(scene, camera, tree)
     } finally {
+      wood.geometry.setDrawRange(start, count)
       wood.visible = previousWood
       crown.visible = previousCrown
       ground.contact.visible = contact
@@ -2431,6 +2566,7 @@ function effectsAvailable() {
   )
 }
 function render(t, delta) {
+  siteEditor?.draw()
   if (controls.enabled) {
     const damping = controls.dampingFactor
     if (controls.enableDamping) controls.dampingFactor = 1 - (1 - damping) ** (Math.min(delta, 0.1) * 60)
@@ -2567,6 +2703,12 @@ connectStudio({
       if (variant !== undefined && !item.variants.includes(variant))
         throw RangeError('Unknown variant for this model')
       const patch = { ...settings, ...variantRecipe(item, variant) }
+      if (patch.rootSite) {
+        const { enabled = true, ...config } = patch.rootSite
+        if (typeof enabled !== 'boolean' || !canPlant({ ...recipe, ...patch }))
+          throw RangeError('Choose an upright tree or shrub for the root site')
+        patch.rootSite = enabled ? { ...recipe.rootSite, ...config } : false
+      }
       if (patch.deadStubs && !supportsDeadStubs(recipe))
         throw RangeError('Select a generated tree with woody branches for dead stubs')
       const next = rules({ ...recipe, ...patch })
@@ -2576,6 +2718,7 @@ connectStudio({
           key !== 'growth' &&
           key !== 'epiphytes' &&
           key !== 'deadStubs' &&
+          key !== 'rootSite' &&
           !(
             key === 'openGrown' &&
             patch[key] === false &&
@@ -2593,7 +2736,7 @@ connectStudio({
     if (grassEditor.state()) return { ground: grassEditor.state().settings }
     const project = snapshot()
     if (!project) throw Error('Wait for the forest to finish building')
-    return { project, url: projectURL(project) }
+    return { project, url: projectURL(project, true) }
   },
   forest: async ({ kind, search, preset = 'mobile', ...config }, { signal }) => {
     if (document.querySelector('dialog[open]') || woods.active) throw Error('Return to mesh view first')

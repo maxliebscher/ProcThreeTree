@@ -106,7 +106,8 @@ function sourceKey(part, recipe) {
         shootAtlas(recipe) +
         (part === 'leaf' ? recipe.bark : longShoots(recipe) ? ':tall' : '')
       : '') +
-    (recipe.deadStubs && part === 'geometry' ? '|stubs' + JSON.stringify(recipe.deadStubs) : '')
+    (recipe.deadStubs && part === 'geometry' ? '|stubs' + JSON.stringify(recipe.deadStubs) : '') +
+    (recipe.rootSite && part === 'geometry' ? '|site' + JSON.stringify(recipe.rootSite) : '')
   )
 }
 

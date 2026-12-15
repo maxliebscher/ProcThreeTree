@@ -13,6 +13,7 @@ import { forestGLB, meshletBundle } from './export.js'
 import { download } from '../export.js'
 import { closeExportMenu } from '../export-menu.js'
 import { section, slider, choice, cardOptions } from '../controls.js'
+import { heading, organize } from '../inspector.js'
 import { svg } from '../icons.js'
 import './style.css'
 
@@ -247,6 +248,7 @@ export function forestController({
     const root = $('forestFields')
     root.replaceChildren()
     seed.value = config.seed
+    heading(root, 'Layout')
     const layout = section(root, 'Distribution', 'Waypoints')
     choice(layout, 'Ground cards', config.planes, [['', 'Preset default'], ...cardOptions], (v) => {
       config.planes = v
@@ -306,6 +308,7 @@ export function forestController({
       },
     )
     const surface = section(root, 'Grass and ground', 'Leaf')
+    surface.open = false
     choice(
       surface,
       'Surface',
@@ -321,8 +324,10 @@ export function forestController({
       else notify('Wait for forest generation to finish.')
     }
     surface.append(edit)
+    heading(root, 'Growth and attachments')
     epiphytePanel(root, config, { forest: true, change: (done) => schedule(done ? 0 : 280) })
     growthPanel(root, config, { forest: true, change: (done) => schedule(done ? 0 : 280) })
+    organize(root, 'forest')
   }
   function changeSeed(value) {
     config.seed = value

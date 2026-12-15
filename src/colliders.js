@@ -33,6 +33,7 @@ export function createTreeColliders(tree, mode = 'trunk') {
       level = grids[i + 2]
     const start = offset
     offset += (rows + 1) * (sides + 1)
+    if (geometry.userData.rootSite && geometry.rigLinks[i] < 0) continue
     if (level > 1 || (level && mode === 'trunk')) continue
     const sample = (t) => ring(position, start + Math.round(t * rows) * (sides + 1), sides)
     // Skip flared branch collars, fine tips and surface roots.

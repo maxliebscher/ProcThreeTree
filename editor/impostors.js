@@ -95,8 +95,7 @@ const note = (container, text) => {
   container.append(el)
 }
 const mb = (n) => (n / 1048576).toFixed(1) + ' MiB'
-let open = false,
-  tab = 'capture'
+let tab = 'capture'
 export function impostorPanel(
   root,
   {
@@ -153,10 +152,7 @@ export function impostorPanel(
   const box = section(root, 'Advanced impostors', 'SlidersHorizontal')
   box.id = 'advancedImpostors'
   box.className = 'atlasOptions'
-  box.open = open
-  box.ontoggle = () => {
-    if (box.isConnected) open = box.open
-  }
+  box.open = false
   const nav = document.createElement('div')
   nav.className = 'atlasModes'
   nav.setAttribute('role', 'group')

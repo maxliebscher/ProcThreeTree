@@ -94,14 +94,16 @@ export function readProject(input) {
 }
 
 // Editable strokes can exceed the link budget in indented JSON.
-export const maxProjectFileSize = 512 * 1024
+// Geometry-only support meshes can contribute 1.44 MB of packed data.
+export const maxProjectFileSize = 3 * 1024 * 1024
 export const maxProjectSize = 65536
-export function projectURL(project) {
+export function projectURL(project, optional = false) {
   const base =
     location.protocol === 'file:'
       ? 'https://samg-coder.github.io/ProcThreeTree/'
       : location.origin + location.pathname
   const data = new TextEncoder().encode(JSON.stringify(project))
+  if (optional && data.length > maxProjectSize) return null
   if (data.length > maxProjectSize) throw Error('Project too large for a link. Save JSON instead.')
   return (
     base +

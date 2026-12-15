@@ -6,6 +6,15 @@ export { grow } from './grow.js'
 export { getLeafTransforms, createLeafInstances } from './leaf-transforms.js'
 export { generateMaps } from './maps.js'
 export { rules, presets, limits, options, plantLimits } from './rules.js'
+export {
+  rootSiteSettings,
+  createRootSite,
+  rootMesh,
+  siteLimits,
+  propKinds,
+  siteStones,
+} from './root-site.js'
+export { rootType, rootTypes } from './root-growth.js'
 export * from './tree.js'
 export * from './catalog.js'
 export { brazilBiomes, brazilSource, madagascarCollections, ecuadorCollections } from './catalog.js'

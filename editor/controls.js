@@ -1,6 +1,7 @@
 import { svg } from './icons.js'
 export function section(parent, name, icon) {
   const box = document.createElement('details')
+  box.dataset.section = name
   box.open = true
   box.innerHTML = `<summary>${svg(icon)}${name}${svg('ChevronDown')}</summary>`
   parent.append(box)

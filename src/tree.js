@@ -219,7 +219,9 @@ export class ThreeJSTreeGen extends T.Group {
         }
         const install = (mat) => {
           if (isLeaf && mat !== material) leafShadow(mat, p)
-          windShader(mat, wind, height, isLeaf ? 'wind' : '')
+          windShader(mat, wind, height, isLeaf ? 'wind' : '', true, () =>
+            !isLeaf && p.rootSite ? 'rootPin' : '',
+          )
         }
         install(material)
         windShadows(mesh, install)
@@ -229,6 +231,11 @@ export class ThreeJSTreeGen extends T.Group {
     this.bounds = prepared.geometry?.bounds ?? new T.Box3().setFromObject(this, true)
   }
   syncRecipe(recipe) {
+    if (!!this.recipe.rootSite !== !!recipe.rootSite) {
+      const bark = this.children[0]
+      for (const pass of [bark.material, bark.customDepthMaterial, bark.customDistanceMaterial])
+        if (pass) pass.needsUpdate = true
+    }
     const effective = growthParameters(recipe)
     for (const [target, source] of [
       [this.recipe, recipe],

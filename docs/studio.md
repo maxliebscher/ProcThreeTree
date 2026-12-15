@@ -15,11 +15,15 @@ On desktop, drag **Asset library** or **Inspector** by its title bar to float th
 
 The browser remembers panel sizes, positions, visibility, library view and sort order locally when storage is available. Drawer widths are independent of the desktop arrangement.
 
+In the **Inspector**, open a section by its heading. Closed sections show a summary such as the height, mesh detail or number of props. **Shape** starts with the main tree controls folded. Use **Expand all** or **Collapse all** for the current panel. The curved arrow (**Restore default sections**) resets which groups are open without changing the plant.
+
+Section choices stay in this browser, separately for each inspector tab and asset type. Root sites have their own layout. Fold an enabled growth or attachment section with its chevron to keep the effect active. Its switch turns the effect on or off.
+
 ## Adjust the trunk and mesh
 
-Open **Advanced mesh** in the shape inspector. **Along curve** sets the number of segments along each limb. **Ring profile** sets the number of sides around it. Both accept 0.25× to 2×. Start at 1×, reduce one slider at a time and check the silhouette in wireframe. These controls keep the seed, leaf positions and drawn endpoints fixed.
+Open **Shape → Mesh & textures → Advanced mesh**. **Along curve** sets the number of segments along each limb. **Ring profile** sets the number of sides around it. Both accept 0.25× to 2×. Start at 1×, reduce one slider at a time and check the silhouette in wireframe. These controls keep the seed, leaf positions and drawn endpoints fixed.
 
-Use **Trunk noise** for bends, **Noise scale** for their frequency and **Path smooth** to soften them. **Tip radius** is the fraction of the branch base radius retained at its tip. Increasing it closes the wider ends in both full and reduced meshes.
+Open **Shape → Trunk → Noise and smoothing**. Use **Trunk noise** for bends, **Noise scale** for their frequency and **Path smooth** to soften them. **Tip radius** is the fraction of the branch base radius retained at its tip. Increasing it closes the wider ends in both full and reduced meshes.
 
 On a generated tree with woody branches, switch on **Dead stubs**. Set **Lowest on bole** and **Highest on bole** to position broken branches along the trunk. Adjust **Amount** for the count and **Scale** for their size. The **Human scale** button shows a 1.8 m figure in the viewport. The figure stays out of model exports.
 
@@ -123,7 +127,22 @@ Choose a tree, open **Shape → Roots** and select **Inspect roots**. **Root fla
 
 Compare **River Red Gum** (0.27) with **Moreton Bay Fig** (0.84) to see how root spread and buttresses interact. To open a specific inspection, append `?species=River+Red+Gum&view=roots&surfaceRoots=0.27` to the editor URL. With no value supplied, the roots view uses 0.8.
 
-The recipe saves both settings. Roots share the bark mesh, stay pinned in the wind rig and carry through to mesh LODs and exports. The geometry assumes a flat ground plane at Y = 0. It does not sample terrain. Specialised forms such as palms, tree ferns, mangroves and uprooted trees retain their own root systems.
+The recipe saves both settings. Roots share the bark mesh, stay pinned in the wind rig and carry through to mesh LODs and exports. With no site, the generator uses flat ground at Y = 0 and keeps the preset’s usual root system.
+
+## Root sites
+
+1. Select a tree or shrub in **Mesh** view. Open **Roots** on the viewport toolbar or **Shape → Roots → Root site**. Uprooted trees keep their original geometry.
+2. Start with **Boulder**, **Slope**, **Rocky bank** or **Flat ground**. To use your own geometry, choose **Import a prop** and select a static GLB, OBJ or STL file.
+3. Open **Props**. Add a boulder, block, wedge, sphere or cylinder, or import another mesh. Drag a prop to move it. Select it to edit its dimensions, position and rotation. For a boulder, change the stone or seed to vary its surface.
+4. Use **Ground → Incline** for a grade up to 60°. **Uphill** sets the direction from +X at 0° towards +Z at 90°. The trunk stays upright. **Plant** lets you click a planting point on the surface, moving the site as a unit relative to the tree. **Esc** cancels placement.
+5. **Frame** centres the view on the trunk base. Orbit to inspect the downhill side. Use **Root growth → Reach** to extend the roots, **Exposure** to adjust how much is visible and **Forks** to vary branching. The leaf and eye buttons affect the preview only.
+6. Choose **Done** to keep the site or **Remove site** to restore the preset’s ground. **Save** embeds the prop geometry and settings in the project. Use **Open** to edit them again. For model files, see [export placement](exports.md#root-site-placement).
+
+The generator uses the preset’s species, growth form and traits to choose a root profile. For example, compare the shallow spread of [Norway Spruce](https://research.fs.usda.gov/feis/species-reviews/picabi) with the stilt roots of [Red Mangrove](https://www.floridamuseum.ufl.edu/southflorida/habitats/mangroves/adaptations/). Profiles approximate growth habits. The seed controls individual paths and forks. Photo references for the shapes include [roots over a boulder](https://commons.wikimedia.org/wiki/File:Tree_roots_over_rock_Owen_Pond_Trail_Lake_Placid_NY_2024-07-11_12-34-43_1.jpg) and [exposed beech roots on a bank](https://commons.wikimedia.org/wiki/File:Beech_tree_with_exposed_roots_near_Cat_Crags_-_geograph.org.uk_-_2556234.jpg).
+
+On a flat or sloping site with no props, Game and Mobile mesh levels keep both ends and every fork of each root. Fewer rings describe the stretches in between. Adding a prop keeps every ring along the root path so it still follows ledges and corners.
+
+Use a simple surface with a clear top. Roots sample the upper surface and probe steep sides. They do not trace tunnels or the underside of a bridge. Each site accepts 12 props, with up to 60,000 vertices and 60,000 triangles across imported meshes. The file limit is 24 MiB per prop. Use uncompressed GLB geometry. Imported props supply geometry only and appear with a neutral material.
 
 ## Browser agents and searchable controls
 
@@ -358,7 +377,7 @@ Compare the curved limbs and hanging shoots of Weeping Willow with the flat crow
 
 1. Choose **Shape → Randomise** to vary the seed. Keep a seed you like and switch between **Natural**, **Sapling**, **Old growth** and **Windswept** to compare forms.
 2. Adjust lean, branch spread, irregularity and density. Height sets the growth scale. In code, read `tree.bounds` for the actual dimensions.
-3. Use **Shape → Inspect foliage** for a [close-up of any tree](shoots.md). Use **Inspect bloom** or **Inspect fruit** where available. Uncheck **Isolate selection** for branch context or press **F** to frame the whole tree. Under **Shape → Mesh detail** choose **Mobile · low poly**, **Game**, **Balanced** or **Close-up**. Mobile and Game set the matching LOD preset and preview the reduced base mesh. Balanced and Close-up restore full geometry. Set **Texture size** separately, from 128 to 2048 pixels. A manual **Material → Bark structure → Bark map size** overrides this for bark.
+3. Use **Shape → Foliage → Inspect foliage** for a [close-up of any tree](shoots.md). Use **Inspect bloom** or **Inspect fruit** where available. Uncheck **Isolate selection** for branch context or press **F** to frame the whole tree. Under **Shape → Mesh & textures → Mesh detail** choose **Mobile · low poly**, **Game**, **Balanced** or **Close-up**. Mobile and Game set the matching LOD preset and preview the reduced base mesh. Balanced and Close-up restore full geometry. Set **Texture size** separately, from 128 to 2048 pixels. A manual **Material → Bark structure → Bark map size** overrides this for bark.
 4. Use **Save** to keep the editable recipe. **Open** restores it. Version 0.1 recipes still load in 0.2, but the generation rules changed. Keep the original GLB or atlas if you need the exact silhouette.
 
 ## Inspect bark and foliage
@@ -482,7 +501,7 @@ Open **Lighting** and try Daylight, Sunset or Dark. Change the sun angle and sky
 
 Focus **Export** and press the down arrow to open the menu. Use the up and down arrows to move between actions, Enter to select one and Escape to return to **Export**. Expand **Misc** for the additional file formats.
 
-**Export → Misc → Leaf transforms** downloads a JSON file of the current tree’s attachment IDs and transforms for each mesh LOD. **Shape → Custom leaves** previews a drawn blade or an imported GLB or OBJ. [Read the custom leaves guide](custom-leaves.md) for coordinates, sizing and GLB export.
+**Export → Misc → Leaf transforms** downloads a JSON file of the current tree’s attachment IDs and transforms for each mesh LOD. **Shape → Foliage → Custom leaves** previews a drawn blade or an imported GLB or OBJ. [Read the custom leaves guide](custom-leaves.md) for coordinates, sizing and GLB export.
 
 **Export → Wavefront mesh** writes a single OBJ with normals, UVs and vertex colours. **Model + materials** writes an OBJ ZIP with an MTL, colour and normal textures, leaf opacity and PBR maps. Keep the unzipped files together. OBJ support for vertex colours and transparency varies by importer. **3D model · Binary** writes a GLB and **3D model · JSON** writes a self-contained glTF. FBX and the **Misc** formats USDZ, PLY and STL also use the selected profile’s LOD 0. Use **Export → Viewport** in mesh mode for a transparent PNG.
 

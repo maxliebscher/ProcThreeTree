@@ -1,0 +1,184 @@
+.inspectorHeading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--well);
+  border-bottom: 1px solid var(--line);
+  min-height: 32px;
+  padding: 0 var(--pad);
+}
+.inspectorHeading h3 {
+  margin: 0 auto 0 0;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 680;
+}
+.inspectorHeading button {
+  min-height: 26px;
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--accent);
+}
+.inspectorHeading .restoreGroups {
+  padding: 0 2px;
+  color: var(--muted);
+}
+.inspectorHeading .restoreGroups svg {
+  width: 14px;
+  height: 14px;
+}
+#panel summary,
+:is(#panel, #forestFields) .growthToggle {
+  min-height: 40px;
+  height: auto;
+  font-size: 13px;
+  gap: 8px;
+}
+#panel summary:hover {
+  color: var(--accent);
+}
+#panel summary svg {
+  flex-shrink: 0;
+}
+#panel summary svg:first-child,
+:is(#panel, #forestFields) .growthToggle svg {
+  width: 16px;
+  height: 16px;
+}
+#panel summary .groupValue {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  letter-spacing: 0;
+  color: var(--muted);
+  font-weight: 450;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+#panel details[open] > summary .groupValue {
+  visibility: hidden;
+}
+#panel details:not([open]) > summary svg:last-child {
+  transform: rotate(-90deg);
+}
+:is(#panel, #forestFields) .growth {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+:is(#panel, #forestFields) .growth .site {
+  grid-column: 1/-1;
+}
+:is(#panel, #forestFields) .growth.folded .site,
+:is(#panel, #forestFields) .growthToggle[aria-checked='false'] + .foldSettings {
+  display: none;
+}
+:is(#panel, #forestFields) .foldSettings {
+  padding: 0;
+  width: 26px;
+  margin: 0 -6px 0 4px;
+  color: var(--muted);
+}
+:is(#panel, #forestFields) .foldSettings svg {
+  width: 15px;
+}
+:is(#panel, #forestFields) .foldSettings[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+#panel #habit {
+  padding-bottom: 13px;
+}
+#panel #meshSettings {
+  padding: 0 var(--pad);
+}
+#panel #meshSettings[open] {
+  padding-bottom: 14px;
+}
+#panel #meshSettings .choiceFace {
+  width: 54%;
+}
+#panel #meshSettings .choiceFace select {
+  width: 100%;
+}
+#panel .subSettings {
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+}
+#panel .subSettings summary {
+  font-size: 12px;
+  font-weight: 540;
+  color: var(--muted);
+  min-height: 30px;
+}
+#panel .subSettings[open] summary {
+  margin-bottom: 6px;
+}
+#panel .subSettings summary svg:first-child {
+  width: 14px;
+}
+#panel .referenceRow {
+  padding: 0 var(--pad) 10px;
+}
+#panel .referenceRow #fieldReview {
+  margin-top: 10px;
+}
+#panel .referenceRow:empty {
+  display: none;
+}
+#panel .sitePanel {
+  padding: 0 0 14px;
+}
+#panel .siteTitle {
+  margin: 16px var(--pad) 12px;
+}
+#panel .sitePanel > .siteBar {
+  margin: 0 var(--pad) 14px;
+}
+#panel .sitePanel > .siteIntro,
+#panel .sitePanel > p,
+#panel .sitePanel > .sitePresets {
+  margin-inline: var(--pad);
+}
+#panel .sitePanel > #importProp,
+#panel .sitePanel > #clearSite {
+  margin-inline: var(--pad);
+  width: calc(100% - var(--pad) * 2);
+}
+#panel .sitePanel .siteSection {
+  border-top: 0;
+  margin: 0;
+  padding: 0 var(--pad);
+  border-bottom: 1px solid var(--line);
+}
+#panel .siteSection[open] {
+  padding-bottom: 14px;
+}
+#panel .sitePanel .siteSection > summary {
+  min-height: 44px;
+}
+#panel .sitePanel .siteSection > summary svg:first-child {
+  color: var(--accent);
+}
+#panel .sitePanel .siteSection > summary svg:last-child {
+  margin-left: auto;
+}
+#panel .sitePanel .siteSection .groupValue {
+  font-size: 11.5px;
+}
+@media (pointer: coarse) {
+  #panel summary,
+  :is(#panel, #forestFields) .growthToggle,
+  :is(#panel, #forestFields) .foldSettings {
+    min-height: 44px;
+  }
+  #panel .inspectorHeading button {
+    min-height: 34px;
+  }
+}

@@ -53,6 +53,27 @@ await call('treegen_export', { format: 'glb' })
 
 Call operations sequentially. Unknown tools and invalid parameters reject the promise. Native tool executions return JSON text. Local calls return structured values. The local interface is independent of browser registration.
 
+### Fit roots to a site
+
+With a tree or shrub selected, use `treegen_edit` to [fit its roots](studio.md#root-sites). Dimensions and offsets are in metres, rotations in degrees. Heading is the uphill direction from +X towards +Z.
+
+```js
+await window.treeGenStudio.call('treegen_edit', {
+  rootSite: {
+    slope: 18,
+    heading: 120,
+    reach: 1.2,
+    branching: 0.82,
+    props: [
+      { kind: 'rock', stone: 'Granite Boulder', width: 2.3, height: 1.1, depth: 2.1,
+        x: 0.38, lift: -0.29, seed: 42 },
+    ],
+  },
+})
+```
+
+A patch such as `{ rootSite: { exposure: 0.6 } }` keeps the other site settings. Supplying `props` replaces the list. Set `rootSite` to `{ enabled: false }` in an edit to remove the site. Use the editor’s file picker to supply a local mesh. If the encoded project exceeds 64 KiB, `treegen_project` returns the project with `url: null`. Use **Save** for a JSON project instead.
+
 ### Inspect field references
 
 ```js

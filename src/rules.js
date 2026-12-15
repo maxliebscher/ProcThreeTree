@@ -22,6 +22,7 @@ import { countryNature } from './plants/countries/index.js'
 import { isRock, rockRules, rockLimits } from './rocks/catalog.js'
 import { epiphyteSettings } from './epiphyte-settings.js'
 import { deadStubSettings } from './dead-stub-settings.js'
+import { rootSiteSettings } from './root-site.js'
 import { growthSettings } from './growth-settings.js'
 import {
   bushPresets,
@@ -2378,6 +2379,15 @@ export function barkPreset(species, barkSource) {
 
 export function rules(input = {}) {
   const result = baseRecipe(input)
+  if (
+    input.rootSite != null &&
+    input.rootSite !== false &&
+    !result.asset &&
+    !result.planes &&
+    result.habit !== 'uprooted' &&
+    (!plantKind[result.species] || plantKind[result.species] === 'shrub')
+  )
+    result.rootSite = rootSiteSettings(input.rootSite)
   if (input.branchSketch != null && !result.asset && !result.planes) {
     const sketch = branchSketch(input.branchSketch)
     if (sketch.trunk || sketch.branches.length) result.branchSketch = sketch

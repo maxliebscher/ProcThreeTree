@@ -12,6 +12,8 @@ import { impostorLimits, impostorChoices, impostorSystems } from '../src/imposto
 import { growthLimits, soils, terrain } from '../src/growth-settings.js'
 import { deadStubLimits } from '../src/dead-stub-settings.js'
 import { supportsDeadStubs } from './dead-stubs.js'
+import { rootType } from '../src/root-growth.js'
+import { siteStones, siteLimits, propKinds } from '../src/root-site.js'
 import { createToolRegistry } from '../src/webmcp.js'
 import { assetCatalog, assetVariants, findAssets } from '../src/catalog.js'
 
@@ -48,6 +50,51 @@ const editable = {
   bark: color,
   underside: color,
   variant: { type: 'string', maxLength: 40 },
+  rootSite: {
+    type: 'object',
+    description:
+      'Grow roots on a slope with optional support props. Metres, degrees, +Y up. A props list replaces the existing list. Set enabled to false to clear.',
+    properties: {
+      enabled: { type: 'boolean' },
+      slope: number(0, 60),
+      heading: number(0, 360),
+      reach: number(0.3, 2.5),
+      exposure: number(0, 1),
+      branching: number(0, 1),
+      props: {
+        type: 'array',
+        maxItems: siteLimits.props,
+        items: {
+          type: 'object',
+          required: ['kind'],
+          additionalProperties: false,
+          properties: {
+            kind: choice(propKinds),
+            stone: choice(siteStones),
+            name: { type: 'string', maxLength: 80 },
+            seed,
+            x: number(-200, 200),
+            z: number(-200, 200),
+            lift: number(-200, 200),
+            width: number(0.001, 200),
+            height: number(0.001, 200),
+            depth: number(0.001, 200),
+            pitch: number(-360, 360),
+            yaw: number(-360, 360),
+            roll: number(-360, 360),
+            source: {
+              type: 'object',
+              description: 'For mesh only. Reuse packed geometry from an imported prop.',
+              properties: { xyz: { type: 'string' }, tri: { type: 'string' } },
+              required: ['xyz', 'tri'],
+              additionalProperties: false,
+            },
+          },
+        },
+      },
+    },
+    additionalProperties: false,
+  },
   matureBark: {
     type: 'boolean',
     description: 'Interlocking furrows for the native bark of oak, willow and chestnut.',
@@ -76,17 +123,19 @@ function controls({ model }) {
   return fields(
     Object.fromEntries(
       Object.entries(editable).filter(([key]) =>
-        key === 'matureBark'
-          ? supportsMatureBark(model)
-          : key === 'sprayLOD'
-            ? supportsSpray(model)
-            : key === 'openGrown'
-              ? ['English Oak', 'Weeping Willow'].includes(model.species)
-              : key === 'shootLOD'
-                ? model.species === 'Weeping Willow'
-                : key === 'deadStubs'
-                  ? supportsDeadStubs(model)
-                  : Object.hasOwn(model, key) || key === 'variant',
+        key === 'rootSite'
+          ? model.habit !== 'uprooted' && !!rootType(model.species)
+          : key === 'matureBark'
+            ? supportsMatureBark(model)
+            : key === 'sprayLOD'
+              ? supportsSpray(model)
+              : key === 'openGrown'
+                ? ['English Oak', 'Weeping Willow'].includes(model.species)
+                : key === 'shootLOD'
+                  ? model.species === 'Weeping Willow'
+                  : key === 'deadStubs'
+                    ? supportsDeadStubs(model)
+                    : Object.hasOwn(model, key) || key === 'variant',
       ),
     ),
     (schema, key) => {

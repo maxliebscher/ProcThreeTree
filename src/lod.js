@@ -42,18 +42,54 @@ function shootAnchors(wood, crown) {
   return { paths, at }
 }
 
+// Simplify the actual root, including the flare and the taper. First lock
+// the two ends and every point that carries another axis. Then fill the
+// largest gaps in silhouette, using four opposite samples on each ring.
+function rootRows(p, start, cols, pins, h) {
+  const rows = [...new Set(pins)].sort((a, b) => a - b)
+  const stride = 3 * (cols + 1)
+  const first = 3 * start
+  while (rows.length <= h) {
+    let best = -1,
+      pick,
+      slot
+    for (let j = 1; j < rows.length; j++) {
+      const a = rows[j - 1],
+        b = rows[j]
+      for (let i = a + 1; i < b; i++) {
+        const t = (i - a) / (b - a)
+        for (let q = 0; q < cols; q += cols / 4) {
+          let error = 0
+          for (let k = first + 3 * q; k < first + 3 * q + 3; k++) {
+            const v = p[k + stride * a]
+            error += (p[k + stride * i] - v - t * (p[k + stride * b] - v)) ** 2
+          }
+          if (error > best) {
+            best = error
+            pick = i
+            slot = j
+          }
+        }
+      }
+    }
+    rows.splice(slot, 0, pick)
+  }
+  return rows
+}
+
 // Walk the growth grids twice. The planning pass counts exact triangles without
 // allocating geometry. The second pass copies just the retained vertices.
 function grids(tree, factor, emit, emitLeaf, paths) {
   let triangles = 0,
     vertices = 0,
     leaves = 0
-  function grid(start, rows, cols, h, w, scale = 1, support, translation, cap, shift, edges) {
-    emit?.(start, rows, cols, h, w, scale, support, translation, cap, shift, edges)
+  function grid(start, rows, cols, h, w, scale = 1, support, translation, cap, shift, edges, stations) {
+    emit?.(start, rows, cols, h, w, scale, support, translation, cap, shift, edges, stations)
     vertices += (h + 1) * (w + 1)
     triangles += 2 * h * w + (cap ? w - 2 : 0)
   }
-  const { lodGrids: wood, rigLinks, userData, branchLayout, tipCaps } = tree.children[0].geometry
+  const woodGeometry = tree.children[0].geometry
+  const { lodGrids: wood, rigLinks, userData, branchLayout, tipCaps, rootBuds } = woodGeometry
   // Retain the exact path that carries each drawn joint, even when the
   // artist grafted to a fine twig normally omitted at distant LODs.
   const hosts = new Set()
@@ -114,7 +150,20 @@ function grids(tree, factor, emit, emitLeaf, paths) {
       else if (strokes?.[i / 3] || (!i && tree.recipe.branchSketch?.trunk))
         h = Math.min(rows, Math.max(h, Math.ceil(rows * 0.36), 7))
       let w = stone ? h : Math.min(cols, Math.max(minSides[level] ?? 3, Math.round(cols * step)))
-      if (tree.recipe.surfaceRoots && userData?.rootFocus && rigLinks[i] < 0) {
+      let stations
+      if (userData?.rootSite && rigLinks[i] < 0) {
+        // Keep every ring on props, especially the two sides of sharp
+        // ledges. In open soil the ends and every fork still need a ring.
+        const buds = rootBuds?.[i / 3]
+        if (buds && !host && factor <= 0.12) {
+          const minimum = level === 1 ? (distant ? 6 : 7) : 3
+          h = Math.min(rows, Math.max(h, minimum, new Set(buds).size - 1))
+          // The planning pass only needs the locked count.
+          if (emit && h < rows)
+            stations = rootRows(woodGeometry.attributes.position.array, start, cols, buds, h)
+        } else h = rows
+        w = Math.min(cols, Math.max(6, w - (w % 2)))
+      } else if (tree.recipe.surfaceRoots && userData?.rootFocus && rigLinks[i] < 0) {
         // Preserve the ground seam, opposite crest and centre fork anchor.
         // Odd ring counts skip the fork on curved roots at low detail.
         if (thinWood) {
@@ -139,7 +188,20 @@ function grids(tree, factor, emit, emitLeaf, paths) {
       if (anchors) anchors.paths[i / 3] = { start, rows, cols, h }
       const shift = paths?.record(i / 3, start, rows, cols, h, level)
       const edges = ribbon && paths ? twigEdges(tree, paths.paths[i / 3], i / 3, bundle) : null
-      grid(start, rows, cols, h, w, 1, undefined, undefined, !ribbon && tipCaps?.[i / 3], shift, edges)
+      grid(
+        start,
+        rows,
+        cols,
+        h,
+        w,
+        1,
+        undefined,
+        undefined,
+        !ribbon && tipCaps?.[i / 3],
+        shift,
+        edges,
+        stations,
+      )
     } else paths?.record(i / 3, start, rows, cols, 0, level)
     start += (rows + 1) * (cols + 1)
   }
@@ -254,10 +316,11 @@ function writer(source, counts, stone = false) {
   g.setIndex(new T.BufferAttribute(idx, 1))
   let cursor = 0,
     vertex = 0
-  function write(start, rows, cols, h, w, scale, support, translation, cap, shift, edges) {
+  function write(start, rows, cols, h, w, scale, support, translation, cap, shift, edges, stations) {
     const anchor = (start + 1) * 3
     for (let y = 0; y <= h; y++) {
-      const row = start + (stone ? gridIndex(y, rows, h) : Math.round((y * rows) / h)) * (cols + 1)
+      const sample = stations ? stations[y] : stone ? gridIndex(y, rows, h) : Math.round((y * rows) / h)
+      const row = start + sample * (cols + 1)
       for (let x = 0; x <= w; x++) {
         const pick = row + (stone ? gridIndex(x, cols, w) : Math.round((x * cols) / w))
         const id = vertex++
