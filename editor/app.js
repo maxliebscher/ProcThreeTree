@@ -165,7 +165,7 @@ $('samples').onclick = () => path.pause()
 $('trace').onclick = async () => {
   if (await ready()) traceMode()
 }
-const windSettings = { strength: 0.78, flutter: 1, flutterHz: 0, speed: 1, direction: 0 }
+const windSettings = { strength: 0.78, flutter: 1, flutterHz: 0, gusts: 0, speed: 1, direction: 0 }
 let tree,
   atlas,
   quad,
@@ -1267,8 +1267,9 @@ function scenePanel(root) {
         const hz = (x) => ((x * speed) / (Math.PI * 2)).toFixed(2)
         const primary = flutterHz ? (flutterHz * speed).toFixed(2) : hz(8) + '–' + hz(15)
         rate.textContent =
+          (windSettings.gusts ? 'Gusts at ' + (5 * speed).toFixed(1) + ' m/s · ' : '') +
           'Sway ' +
-          hz(1.72) +
+          hz(windSettings.gusts ? 0.98 : 1.72) +
           ' / ' +
           hz(2.45) +
           ' Hz · Primary flutter ' +
@@ -1294,6 +1295,7 @@ function scenePanel(root) {
         ['direction', 'Direction', 360, 1],
         ['flutter', 'Leaf flutter', 2, 0.01],
         ['flutterHz', 'Flutter rate', 12, 0.1],
+        ['gusts', 'Traveling gusts', 1, 0.01],
       ]) {
         slider(
           windBox,

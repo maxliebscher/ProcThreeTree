@@ -299,12 +299,13 @@ export function studioTools({
     {
       name: 'treegen_wind',
       description:
-        'Control live shader wind on the model. Direction in degrees. Flutter moves leaf tips.',
+        'Control live shader wind on the model. Direction in degrees. Flutter moves leaf tips. Gusts blends in wind traveling across the scene.',
       properties: {
         enabled: { type: 'boolean' },
         strength: number(0, 2),
         flutter: number(0, 2),
         flutterHz: number(0, 12),
+        gusts: number(0, 1),
         speed: number(0, 3),
         direction: number(0, 360),
       },

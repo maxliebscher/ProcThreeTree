@@ -42,6 +42,8 @@ export function createWebGPUWindUniforms() {
   const strength = uniform(0)
   const breeze = uniform(new T.Vector2(1, 0))
   const clusterBreeze = uniform(new T.Vector2(1, 0))
+  const clusterFrame = uniform(new T.Matrix4())
+  const gusts = uniform(0)
   const flutter = uniform(1)
   const flutterHz = uniform(0)
   return {
@@ -50,16 +52,29 @@ export function createWebGPUWindUniforms() {
     strength,
     breeze,
     clusterBreeze,
+    clusterFrame,
+    gusts,
     flutter,
     flutterHz,
     update(
       seconds,
       amount = 0.5,
-      { direction = 0, speed = 1, flutter: flutterAmt = 1, flutterHz: hz = 0, loopSeconds = 0 } = {},
+      {
+        direction = 0,
+        speed = 1,
+        flutter: flutterAmt = 1,
+        flutterHz: hz = 0,
+        gusts: fronts = 0,
+        loopSeconds = 0,
+      } = {},
       space,
     ) {
       if (
-        ![seconds, amount, direction, speed, flutterAmt, hz, loopSeconds].every(Number.isFinite) ||
+        ![seconds, amount, direction, speed, flutterAmt, hz, fronts, loopSeconds].every(
+          Number.isFinite,
+        ) ||
+        fronts < 0 ||
+        fronts > 1 ||
         loopSeconds < 0 ||
         hz < 0 ||
         hz > 12 ||
@@ -78,6 +93,9 @@ export function createWebGPUWindUniforms() {
       breeze.value.set(Math.cos(a), Math.sin(a))
       // Cluster positions already include each instance transform. Project
       // through the parent here so bounds and colour use the same uniform.
+      gusts.value = fronts
+      if (space) clusterFrame.value.copy(space)
+      else clusterFrame.value.identity()
       clusterBreeze.value.copy(breeze.value)
       if (space) {
         const m = space.elements
@@ -113,6 +131,32 @@ export function createTreeWindNode(
     return state.period.lessThanEqual(0).select(state.clock.mul(rate), looped)
   }
 
+  // Evaluate the pressure at the world-space vertex before moving it.
+  // Meshlet culling must use the same path without modelWorldMatrix.
+  function weather(source, echo, frame, pos, heightWeight) {
+    const gust = source.toVar()
+    const wake = echo.toVar()
+    const rustle = float(0.78).add(gust.mul(0.27)).toVar()
+    If(state.gusts.greaterThan(0), () => {
+      const point = frame.mul(vec4(pos, 1)).xz
+      const axis = state.breeze
+      const travel = dot(point, axis).mul(0.2)
+      const cross = dot(point, vec2(axis.y.negate(), axis.x))
+      const phase = (rate, lift) =>
+        tgAngle(float(rate)).sub(travel.mul(rate)).add(heightWeight.mul(lift))
+      const front = phase(0.98, 0.43)
+      const eddy = phase(1.59, 0.51).add(cross.mul(0.17))
+      const air = sin(front).mul(0.5).add(0.5)
+      const drag = sin(front.sub(0.34)).mul(0.5).add(0.5)
+      const load = drag.mul(drag).mul(sin(eddy).mul(0.16).add(0.84))
+      const ring = sin(phase(2.45, 0.65).sub(cross.mul(0.16)))
+      gust.assign(mix(gust, load.mul(1.52).sub(0.53), state.gusts))
+      wake.assign(mix(wake, drag.mul(0.72).add(0.23).mul(ring), state.gusts))
+      rustle.assign(mix(rustle, air.mul(air).mul(0.84).add(0.21), state.gusts))
+    })
+    return { gust, wake, rustle }
+  }
+
   if (meshlet) {
     const wind = state.clusterBreeze
     // Inside Three.js MeshletDrawingPipeline, `positionLocal` is already
@@ -125,16 +169,20 @@ export function createTreeWindNode(
       If(state.strength.greaterThan(0), () => {
         const localPos = attribute('position', 'vec3')
         const offset = dot(vec2(pos.x, pos.z), vec2(0.21, 0.33))
-        const gust = sin(tgAngle(float(1.72)).add(offset))
         const w = clamp(localPos.y.div(hUniform), 0, 1)
+        const { gust, wake, rustle } = weather(
+          sin(tgAngle(float(1.72)).add(offset)),
+          sin(tgAngle(float(2.45)).add(localPos.y).add(offset)),
+          state.clusterFrame,
+          pos,
+          w,
+        )
         if (sway) {
           const swayAmp = state.strength
             .mul(w)
             .mul(w)
             .mul(min(float(1), hUniform.mul(0.55)))
-          const wave = float(0.084)
-            .add(gust.mul(0.112))
-            .add(sin(tgAngle(float(2.45)).add(localPos.y).add(offset)).mul(0.047))
+          const wave = float(0.084).add(gust.mul(0.112)).add(wake.mul(0.047))
           pos.x.addAssign(wind.x.mul(swayAmp).mul(wave))
           pos.z.addAssign(wind.y.mul(swayAmp).mul(wave))
         }
@@ -143,7 +191,7 @@ export function createTreeWindNode(
           const rate = state.flutterHz.greaterThan(0).select(state.flutterHz.mul(TAU), float(9.5))
           const t = tgAngle(rate).add(phase)
           const tip = w.mul(w).mul(state.strength).mul(state.flutter).mul(0.032)
-          const gustScale = float(0.78).add(gust.mul(0.27))
+          const gustScale = rustle
           // The two sides have opposite normals. Move both copies together.
           pos.addAssign(vec3(wind.x, 0.35, wind.y).mul(sin(t)).mul(tip).mul(gustScale))
         }
@@ -173,21 +221,26 @@ export function createTreeWindNode(
         .abs()
         .greaterThan(max(xLen.mul(zLen), 1e-5).mul(1e-5))
         .select(adj.mul(det.sign()).div(max(length(adj), 1e-8)), state.breeze)
-      const gust = sin(
+      const source = sin(
         tgAngle(float(1.72))
           .add(offset)
           .add(dot(vec2(pos.x, pos.z), vec2(0.35, 0.22))),
       )
 
+      const w = clamp(pos.y.div(hUniform), 0, 1)
+      const { gust, wake, rustle } = weather(
+        source,
+        sin(tgAngle(float(2.45)).add(pos.y).add(offset)),
+        modelWorldMatrix,
+        pos,
+        w,
+      )
       if (sway) {
-        const w = clamp(pos.y.div(hUniform), 0, 1)
         const swayAmp = state.strength
           .mul(w)
           .mul(w)
           .mul(min(float(1), hUniform.mul(0.55)))
-        const wave = float(0.084)
-          .add(gust.mul(0.112))
-          .add(sin(tgAngle(float(2.45)).add(pos.y).add(offset)).mul(0.047))
+        const wave = float(0.084).add(gust.mul(0.112)).add(wake.mul(0.047))
         pos.x.addAssign(localWind.x.mul(swayAmp).mul(wave))
         pos.z.addAssign(localWind.y.mul(swayAmp).mul(wave))
       }
@@ -206,7 +259,7 @@ export function createTreeWindNode(
           .mul(state.flutter)
           .mul(float(0.055).add(leafAttr.z.mul(0.13)))
         const wave = sin(t).add(sin(tgAngle(rate.mul(1.71)).add(phase.mul(2.71))).mul(0.34))
-        const gustScale = float(0.78).add(gust.mul(0.27))
+        const gustScale = rustle
         const disp = normalLocal
           .mul(wave)
           .add(vec3(localWind.x, 0.35, localWind.y).mul(cos(t).mul(0.48)))
@@ -220,7 +273,7 @@ export function createTreeWindNode(
         const rate = state.flutterHz.greaterThan(0).select(state.flutterHz.mul(TAU), float(9.5))
         const t = tgAngle(rate).add(phase)
         const tip = w.mul(w).mul(state.strength).mul(state.flutter).mul(0.032)
-        const gustScale = float(0.78).add(gust.mul(0.27))
+        const gustScale = rustle
         pos.addAssign(normalLocal.mul(sin(t)).mul(tip).mul(gustScale))
       }
     })

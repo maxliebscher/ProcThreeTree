@@ -62,6 +62,40 @@ for (const instanced of [false, true]) {
       angle: Math.round((Math.atan2(d[2], d[0]) * 18000) / Math.PI) / 100,
     })
   }
+  // A second tree five metres downwind receives the same pressure
+  // one second later. Measure the shader output, including instanceMatrix.
+  const transform = new T.Matrix4()
+  const sample = (x, t, loop = 0) => {
+    gl.uniformMatrix4fv(loc('modelMatrix'), false, transform.identity().elements)
+    gl.uniformMatrix4fv(
+      loc(instanced ? 'instanceMatrix' : 'modelMatrix'),
+      false,
+      transform.makeTranslation(x, 0, 0).elements,
+    )
+    gl.uniform1f(loc('tgTime'), t)
+    gl.uniform1f(loc('tgGusts'), 1)
+    gl.uniform1f(loc('tgPeriod'), loop)
+    gl.enable(gl.RASTERIZER_DISCARD)
+    gl.beginTransformFeedback(gl.POINTS)
+    gl.drawArrays(gl.POINTS, 0, 1)
+    gl.endTransformFeedback()
+    gl.disable(gl.RASTERIZER_DISCARD)
+    const d = new Float32Array(3)
+    gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER, 0, d)
+    if (gl.getError() !== gl.NO_ERROR || !d.every(Number.isFinite)) throw Error('Gust feedback')
+    return d[0]
+  }
+  let sync = 0,
+    range = 0
+  for (let i = 0; i < 16; i++) {
+    const t = i * 0.43
+    const here = sample(0, t),
+      next = sample(5, t + 1)
+    sync = Math.max(sync, Math.abs(here - next), Math.abs(sample(3, t, 8) - sample(3, t + 8, 8)))
+    range = Math.max(range, Math.abs(here - sample(5, t)))
+  }
+  if (sync > 1e-5 || range < 0.04)
+    throw Error('Gust propagation ' + JSON.stringify({ instanced, sync, range }))
   gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
 }
 fetch('/result', {

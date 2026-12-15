@@ -413,7 +413,7 @@ const tree = new ThreeJSTreeGen({
 scene.add(tree)
 ```
 
-Call `tree.updateWind(elapsedSeconds, 0.5)` in your animation loop for wind. When removing a tree permanently, call `scene.remove(tree)` and `tree.dispose()`.
+Call `tree.updateWind(elapsedSeconds, 0.5)` in your animation loop for wind. Pass `{gusts: 0.85, direction: 30}` as the third argument for [pressure fronts moving between trees](docs/traveling-gusts.md). When removing a tree permanently, call `scene.remove(tree)` and `tree.dispose()`.
 
 ## Render a forest
 
