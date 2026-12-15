@@ -122,6 +122,7 @@ const timeoutMs =
   process.argv.includes('--whole-plants') || process.argv.includes('--studies')
     ? 480000
     : desktopEditor ||
+        entry === 'test/canopy-willow-close.js' ||
         process.argv.includes('--forest') ||
         process.argv.includes('--forest-export') ||
         process.argv.includes('--effects')

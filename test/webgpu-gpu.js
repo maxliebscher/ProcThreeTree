@@ -49,11 +49,20 @@ async function main() {
   cam.position.set(0, 28, 70)
   cam.lookAt(0, 6, 0)
 
+  // A headless software adapter can draw to textures even where the
+  // window system offers no WebGPU swapchain. Keep the same size and MSAA.
+  const device = renderer.backend.device
+  const headless = device.adapterInfo?.architecture === 'swiftshader'
+  const target = headless ? new T.RenderTarget(640, 360, { samples: 4 }) : null
+  if (target) renderer.setRenderTarget(target)
   await renderer.compileAsync(scene, cam)
   for (let f = 0; f < 50; f++) {
-    forest.updateWind(f * 0.1, 0.7, { direction: 35 })
+    forest.updateWind(f * 0.1, 0.7, { direction: 35, gusts: f < 2 ? 0 : 0.9 })
     renderer.render(scene, cam)
-    await new Promise((r) => setTimeout(r, 16))
+    // Meshlet counters are copied back asynchronously. Drain the GPU
+    // queue while testing so a cold adapter cannot outrun the readback.
+    await device.queue.onSubmittedWorkDone()
+    await new Promise((r) => setTimeout(r, 0))
     if (meshlet.info.clusters > 0 && f > 5) break
   }
   const clusters = meshlet.info.clusters
@@ -64,6 +73,17 @@ async function main() {
     throw Error('MeshletDrawingPipeline drew no clusters: ' + JSON.stringify(meshlet.info) + ' stdTris=' + stdTris)
   if (stdTris > 1000) throw Error('Trees fell back to standard path: stdTris=' + stdTris + ' fullTris=' + fullTris)
 
+  if (target) {
+    const data = await renderer.readRenderTargetPixelsAsync(target, 0, 0, 640, 360)
+    let low = 255, high = 0
+    for (let i = 0; i < data.length; i += 4) {
+      low = Math.min(low, data[i])
+      high = Math.max(high, data[i])
+    }
+    if (high - low < 8) throw Error('Empty offscreen forest frame')
+    renderer.setRenderTarget(null)
+    target.dispose()
+  }
   forest.dispose()
   renderer.dispose()
   await post(
@@ -127,7 +147,9 @@ try {
     if (m.type() === 'error') errors.push(m.text())
   })
   await page.goto(`http://127.0.0.1:${port}/`)
-  const deadline = Date.now() + 60000
+  // With the full 2048px shadow pass, six software frames take longer
+  // than the hardware smoke test. Both paths retain the 50 frame limit.
+  const deadline = Date.now() + (process.platform === 'linux' ? 240000 : 60000)
   while (!resultText && Date.now() < deadline) await new Promise((r) => setTimeout(r, 150))
   if (!resultText)
     throw Error('Timed out waiting for WebGPU test; console errors: ' + errors.join(' | '))
