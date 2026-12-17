@@ -157,7 +157,7 @@ export async function makeStage({
     const phase = hero.update(camera, dt, seconds, wind, actors)
     const bushes=wood.shrubs.update(dt,actors[0],settings.range && settings.motion && settings.woodland)
     const local=world.range.update(camera,dt,actors,settings,budget.state.limit)
-    const shadows=light.follow(camera,world.layout)
+    const shadows=light.follow(camera,world.layout,settings.weather)
     if (settings.woodland) {
       wood.update(camera, seconds, wind,local.dirty)
       if (settings.grass) {
@@ -311,7 +311,7 @@ export async function makeStage({
   budget=frameBudget(gl,library.capacity)
   step('Resident meshes ready')
   light = lighting(renderer, scene, assets, quality)
-  air = makeAtmosphere(renderer, scene, camera, light, quality)
+  air = makeAtmosphere(renderer, scene, camera, light, quality, location === 'walk')
   air.resize(state.width, state.height)
   await plant(location, source, grassReady)
   step('First frame')

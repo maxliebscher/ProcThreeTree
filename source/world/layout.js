@@ -35,6 +35,27 @@ export const sites = {
     aspect: 218,
   },
 }
+// One continuous stand for the walk. The specimen viewer keeps its three
+// original sites, seeds and camera presets.
+sites.walk = { ...sites.edge, label: 'Ridge and grove' }
+
+// The damp floor and the layer of low mist share the same footprint.
+export const basin = { x: -12, z: -0.8, width: 11, depth: 9, skew: 0.23 }
+
+// Two spurs shelter a damp hollow. The gap between their tips opens to the
+// east. Distance is in world metres and all masks soften before the old oak.
+function relief(x, z) {
+  const west = 1 - smooth(x, -4.5, 9)
+  const extent = 1 - smooth(x * x + z * z, 23 * 23, 45 * 45)
+  const ridge = west * smooth(-0.49 * (x + 4) - 0.87 * (z + 6) + 0.28 * cos(0.42 * x), -3, 15.2)
+  const spur = (1 - smooth(x, -13, -1)) * smooth(z - 0.18 * (x + 12), 0.15, 15.5)
+  const hollow = 1 - smooth(hypot((x - basin.x + basin.skew * z) / basin.width,
+    (z - basin.z) / basin.depth), 0.15, 1.24)
+  const edge = 1 - smooth(hypot((x + 2.4) / 10, (z + 7) / 6), 0.2, 1.15)
+  const scarp = smooth(-x + 1.3 * sin(z * 0.51), 14.5, 23)
+  const height = 5.1 * ridge + 3.85 * spur - 0.9 * hollow + 3.2 * scarp
+  return { height, ridge, spur, hollow, edge, weight: extent * smooth(x * x + z * z, 9, 36) }
+}
 export const treeSpecies = ['Silver Birch', 'European Beech', 'Norway Spruce', 'English Oak']
 // Keep the path out of the heart of the trunk. Its near bend passes the low bough.
 export function pathX(z) {
@@ -54,6 +75,7 @@ export function layoutFor(name = 'edge') {
     ferns = [],
     stumps = []
   if (!site) throw Error('Unknown woodland site')
+  const reliefAt = name === 'walk' ? relief : null
   const rise = site.groundSlope
   function ground(x, z) {
     const d = sqrt(x * x + z * z)
@@ -79,7 +101,14 @@ export function layoutFor(name = 'edge') {
     const outcrop =
       smooth(hypot(x, z - Math.min(63, Math.max(0, z))), 24, 78) *
       (6.45 + 3.45 * sin(0.113 * x - 0.063 * z) + 2.25 * cos(0.14 * z + 0.08 * x))
-    return outcrop + bank + way * (ripples * (0.29 + 0.71 * smooth(d, 0.13, 1.8)) + shoulder + ridge) + rut
+    let hills = shoulder + ridge, texture = 1
+    if (reliefAt) {
+      const field = reliefAt(x, z)
+      hills += field.weight * (field.height - 0.87 * hills)
+      // Keep short ripples off the two steep sides of the trail.
+      texture -= 0.7 * field.weight * smooth(field.ridge + field.spur, 0.08, 0.44)
+    }
+    return outcrop + bank + way * (texture * ripples * (0.29 + 0.71 * smooth(d, 0.13, 1.8)) + hills) + rut
   }
   function plant(i, x, z, h, w = h) {
     const extent = [3.78, 5.96, 4.1, 5.9][i]
@@ -138,6 +167,10 @@ export function layoutFor(name = 'edge') {
     )
   if (name === 'bank')
     fixed.push([1, -7.8, 3.4, 1.08, 0.96], [0, 6.5, -4.8, 1.08, 0.82], [2, 4.25, -8.4, 1.22, 0.93])
+  // Compress the canopy over the low point, leaving the view across the
+  // birch glade open. These stems count towards the same 230-tree core.
+  if (reliefAt) fixed.push([3, -6.03, 1.96, 1.21, 0.91], [1, -16.7, 0.64, 1.33, 1.01],
+    [1, -10.38, 4.83, 1.11, 0.87], [2, -15.75, -5.84, 0.93, 0.77])
   for (const t of fixed) plant(...t)
   for (let i = 0; i < 2400 && trees.length < 230; i++) {
     const x = (rng() - 0.5) * 95,
@@ -145,6 +178,8 @@ export function layoutFor(name = 'edge') {
     const d = hypot(x, z)
     if (
       d < 10.8 ||
+      // Leave the rocky lip above the birch clearing open to the morning sun.
+      (reliefAt && hypot(x + 13.7, z + 12.5) < 3.9) ||
       trail(x, z) < 3.15 ||
       (z > -7 && abs(x) < (z < 17 ? 7 : 4.7)) ||
       x * x + (z - 16) ** 2 > 66 * 66
@@ -309,6 +344,24 @@ export function layoutFor(name = 'edge') {
       put(ferns, x + rng() - 0.5, z + rng() - 0.5, h * (0.43 + 0.4 * rng()), floorIndex(rng, 4), 0.05)
   }
   const surface=terrain(ground)
+  if (reliefAt) {
+    // Broken ledges, with smaller fallen stones on the low side.
+    for (const [x, z, size, kind] of [
+      [-13.91, -12.05, 1.27, 3], [-12.86, -11.71, 0.86, 0], [-12.4, -11.12, 0.41, 2],
+      [-10.8, -9.61, 1.11, 4], [-10.2, -9.36, 0.74, 2], [-9.64, -9.61, 0.48, 1],
+      [-6.19, -12.14, 1.32, 0], [-5.64, -11.55, 0.84, 4], [-5.5, -10.92, 0.35, 1],
+      [-15.52, 4.9, 1.57, 3], [-15.26, 4.1, 0.94, 1], [-14.95, 3.49, 0.64, 2],
+      [-10.49, 6.32, 1.25, 4], [-10.14, 6.74, 0.73, 1], [-9.88, 6.35, 0.43, 3],
+    ]) put(rocks, x, z, size, kind, 0.21)
+    for (const [x, z] of [[-8.72,-0.65], [-10.38,-4.36], [-13.94,-2.62], [-14.81,1.86], [-11.74,2.68]]) {
+      for (let n = 0; n < 7; n++) {
+        const a = n * 2.4, r = 0.23 * n
+        put(ferns, x + cos(a) * r, z + sin(a) * r, 1.45 - 0.12 * n, floorIndex(rng, 4), 0.06)
+      }
+    }
+    for (const group of [rocks, ferns, stumps])
+      for (const p of group) p.y += surface(p.x, p.z) - ground(p.x, p.z)
+  }
   // Under the deep canopy, shade and competition keep new hazel growth low.
   // Leave the root flare beneath a mature stem free of large shrubs.
   for(const u of undergrowth){
@@ -319,7 +372,7 @@ export function layoutFor(name = 'edge') {
      u.h*=scale
      u.y=surface(u.x,u.z)-.044
   }
-  return { site, ground, surface, neighbours, trees, plots, undergrowth, ferns, rocks, stumps, coreCount }
+  return { site, ground, surface, relief: reliefAt, neighbours, trees, plots, undergrowth, ferns, rocks, stumps, coreCount }
 }
 function floorIndex(rng, n) {
   return Math.floor(rng() * n)

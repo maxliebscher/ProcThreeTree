@@ -160,7 +160,7 @@ const stand = treeSpecies.map((_, type) => specimen(type))
 const reports = []
 const hooks = []
 try {
-  for (const site of ['edge', 'grove', 'bank']) {
+  for (const site of ['edge', 'grove', 'bank', 'walk']) {
     const layout = layoutFor(site)
     seatTrees(layout, stand)
     const ground = createSpecimenGround(layout, stand)

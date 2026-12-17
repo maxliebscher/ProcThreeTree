@@ -3,6 +3,16 @@ import {body} from '../walk.js'
 const V=T.Vector3, clamp=T.MathUtils.clamp
 const {cos,sin,hypot,abs,min,max}=Math
 const walkOrder=[4,0,1,3]
+// The trail follows the two shoulders of the same heightfield. Keep it
+// anchored to the ground across quality levels, even when a cheaper mesh
+// picks a different low branch for the individual tree view.
+const ridgeTrail = [
+  [-15.44,-15.86], [-13.09,-14.78], [-11.01,-13.93], [-10.05,-11.96],
+  [-7.51,-9.6], [-4.26,-7.04], [-3.84,-5.18], [-5.66,-3.18],
+  [-9.32,-2.36], [-11.17,-2.01], [-12.94,-1.07], [-13.48,1.96],
+  [-13.81,5.25], [-14.28,8.38], [-14.29,10.7], [-13.13,12.42],
+  [-11.04,13.63], [-8.45,13.48],
+]
 export const keys=['birch','beech','spruce','oak']
 export const stops=[0,1,4,3]
 export const names=['Silver birch','European beech','Norway spruce','English oak']
@@ -113,9 +123,10 @@ export function trails(world){
     return {point:best.setY(0),n,s}
  }
  function route(ids,kind='tour'){
-   const points=[]
+   const ridge = kind==='tour' && layout.relief
+   const points = ridge ? ridgeTrail.map(([x,z])=>new V(x,0,z)) : []
    const add=(p)=>points.push(p)
-   for(let i=0;i<ids.length;i++){
+   if (!ridge) for(let i=0;i<ids.length;i++){
      const {point,n,s}=kind==='tour'?aim(ids[i]):crossing(ids[i])
      const next=i<ids.length-1 ? aim(ids[i+1]).point:null
      const prev=i>0?aim(ids[i-1]).point:null

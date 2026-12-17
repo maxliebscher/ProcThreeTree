@@ -206,7 +206,7 @@ export function lighting(renderer, scene, assets, quality) {
   sky.renderOrder = 90
   sky.material.fog = false
   scene.add(sky)
-  const mode = { name: 'morning', ray: new V(), strength: 0 }
+  const mode = { name: 'morning', ray: new V(), strength: 0, mist: 0 }
   let contents
   function illuminant(name, forest = contents) {
     if (!modes[name]) throw Error('Unknown light')
@@ -238,8 +238,28 @@ export function lighting(renderer, scene, assets, quality) {
   const point=new V(),right=new V(),vertical=new V(),up=new V(0,1,0)
   const texel=17.6/N
   let lastA=Infinity,lastB=Infinity,lastC=Infinity
-  function follow(camera,layout){
+  const mist = { morning: 0.062, noon: 0.026, soft: 0.104, amber: 0.058 }
+  const clearFill = fill.color.clone(), coolFill = new T.Color(0xbfd9f5)
+  // The key direction stays fixed for each sky. Crossing a patch of cloud
+  // changes illumination without baking the distant canopy shadows again.
+  function weatherAt(layout, p, enabled) {
+    const cfg = modes[mode.name]
+    const { hollow, ridge, edge, spur, weight } = layout.relief(p.x, p.z)
+    const damp = enabled ? hollow * weight : 0
+    const sunlit = enabled ? Math.max(edge, 0.62 * spur, 0.7 * ridge) * weight : 0
+    const cloudy = mode.name === 'soft'
+    mode.mist = enabled ? mist[mode.name] : 0
+    mode.strength = cfg.mist * (1 + 0.74 * sunlit - 0.48 * damp)
+    sun.intensity = cfg.power * (1 + (cloudy ? 0.09 : 0.23) * sunlit - 0.62 * damp)
+    fill.color.lerpColors(clearFill, coolFill, 0.86 * damp)
+    fill.intensity = cfg.fill * (1 + 0.12 * sunlit + 0.18 * damp)
+    scene.environmentIntensity = cfg.env * (1 + 0.23 * sunlit + 0.3 * damp)
+    scene.fog.density = cfg.density * (1 + 0.72 * damp - 0.16 * sunlit)
+    sky.material.uniforms.power.value = mode.strength * 2.35
+  }
+  function follow(camera,layout,weather){
     const p=camera.position
+    if (layout.relief) weatherAt(layout, p, weather)
     point.set(p.x,layout.surface(p.x,p.z)+3.6,p.z)
     // Snap only in light space. Moving along the light direction changes
     // depth, but not the texel footprint, so update that part less often.

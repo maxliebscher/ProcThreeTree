@@ -151,7 +151,7 @@ function patch(i, j, layout, site, quality, stamp, stats) {
   for (let k = 0; k < count; k++) {
     const x0 = centerX + (rng() - 0.5) * width,
       z0 = centerZ + (rng() - 0.5) * width
-    const f = habitat(x0, z0)
+    const f = habitat(x0, z0, layout.relief)
     if (f.mix < 0.035 || rng() > 0.59 + 0.66 * f.cover) continue
     const d = hypot(x0, z0)
     const siteWeight = d < 4.2 ? (site?.clearance(x0, z0) ?? 1) : 1

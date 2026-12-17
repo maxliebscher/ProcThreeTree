@@ -23,8 +23,9 @@ await inspect(async(page,errors)=>{
      const el=id=>document.getElementById(id)
      const timer=budget.state, stats=world.range.state
      study.choose(-1);study.mode(a==='A')
-     el('cap').value=target;el('cap').dispatchEvent(new Event('change'))
-     el('pace').value=scenario==='walk'?'1.86':'5.5'
+     const setChoice=(name,value)=>el(name).querySelector('button[value="'+value+'"]').click()
+     setChoice('cap',target)
+     setChoice('pace',scenario==='walk'?'1.86':'5.5')
      if(el('wind').getAttribute('aria-pressed')!=='true')el('wind').click()
      study.stop()
      const times=[],cpu=[],gpu=[],call=[],triangles=[],count=[],limit=[],flex=[],points=[],metres=[],poses=new Set(),kinds=new Set()
@@ -71,7 +72,7 @@ await inspect(async(page,errors)=>{
      const frames=cpu.length,elapsed=times.reduce((a,b)=>a+b,0)
      const vals=arr=>{const a=arr.slice().sort((x,y)=>x-y);return [.5,.95,.99,1].map(p=>+(a[Math.ceil(p*a.length)-1]??0).toFixed(3))}
      const pack=a=>a.map(v=>+v.toFixed(2))
-     const speed=+el('pace').value
+     const speed=+el('pace').querySelector('[aria-pressed=true]').value
      el('wind').click()
      const switches=times.filter((ms,i)=>points.some(p=>Math.abs(p-i-1)<=1))
      const throughput={atFull:vals(full),framesWithFull:approaches.filter(Boolean).length,

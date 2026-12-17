@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { basin } from './layout.js'
+import { gameVibrance } from './grade.js'
 const vertexShader = `
 varying vec2 vUV;
 void main(){
@@ -22,6 +24,22 @@ uniform highp sampler2DShadow canopy,hero;
 uniform mat4 roofVP,heroVP,viewToWorld,clipToEye;
 uniform vec3 sunDirection;
 uniform float canopyPower;
+#ifdef RIDGE_WALK
+uniform mat4 worldToMist;
+// Integrate a quadratic density profile through the low mist. Clip the
+// segment at the visible surface so a nearby branch stays crisp.
+float column(vec3 origin,vec3 ray,float distanceToSurface){
+ vec3 o=(worldToMist*vec4(origin,1.)).xyz;
+ vec3 v=mat3(worldToMist)*ray;
+ float a=dot(v,v),t=-dot(o,v)/a;
+ vec3 nearest=o+t*v;
+ float h2=max(0.,(1.-dot(nearest,nearest))/a);
+ float h=sqrt(h2);
+ vec2 s=clamp(vec2(-t,distanceToSurface-t),-h,h);
+ vec2 integrated=a*s*(h2-s*s/3.);
+ return max(0.,integrated.y-integrated.x);
+}
+#endif
 float obscurity(vec3 p){
  return 1.-smoothstep(.451,.494,max(abs(p.x-.5),abs(p.y-.5)));
 }
@@ -50,7 +68,11 @@ void main(){
  }
  float bright=pow(max(0.,dot(ray,sunDirection)),6.);
  float bloom=(lit+.033*mass)*d/float(Count);
- gl_FragColor=vec4(bloom,z,min(1.,d*.016),bright);
+ float layer=0.;
+ #ifdef RIDGE_WALK
+ layer=column(origin,ray,d);
+ #endif
+ gl_FragColor=vec4(bloom,z,layer,bright);
 }`
 // A four-tap depth-aware resolve rejects background light leaking over a
 // foreground twig. HDR colour stays linear up to the single presentation pass.
@@ -62,6 +84,10 @@ uniform vec3 hazeColour,keyColour;
 uniform vec2 size;
 uniform float strength,fogDensity,showVolume,focus,iris;
 uniform vec2 pixel;
+#ifdef RIDGE_WALK
+uniform highp sampler3D film;
+uniform float grade,mist;
+#endif
 // A thin-lens estimate in physical metres on a 24 mm high sensor. Gather
 // only from the same side of the focal plane, to avoid bright background
 // leaking into fine leaf edges. No blur during traversal.
@@ -93,7 +119,7 @@ void main(){
  rgb=refocus(rgb,z);
  vec2 p=vUV*size-.5, f=fract(p);
  vec2 q=(floor(p)+.5)/size;
- float w=0.,sum=0.,forward=0.;
+ float w=0.,sum=0.,forward=0.,layer=0.;
  for(int i=0;i<2;i++)for(int j=0;j<2;j++){
    vec2 offset=vec2(float(i),float(j));
    vec4 ray=texture2D(lightVolume,q+offset/size);
@@ -102,6 +128,7 @@ void main(){
    float weight=k.x*k.y/(1.+edge*edge);
    sum+=weight*ray.r;
    forward+=weight*ray.a;
+   layer+=weight*ray.b;
    w+=weight;
  }
  float open=sum/max(.001,w);
@@ -112,12 +139,26 @@ void main(){
  // The far plane is the analytic sky. Attenuate only the solid surfaces.
  rgb=mix(rgb,hazeColour*vec3(.39,.46,.54),haze);
  rgb+=air*(1.-.57*haze);
+ #ifdef RIDGE_WALK
+ // Preserve local contrast around nearby bark and passing leaves.
+ float opticalPath=layer/max(.001,w);
+ float fog=1.-exp(-mist*opticalPath*smoothstep(.35,5.4,opticalPath));
+ vec3 scatter=hazeColour*vec3(.43,.50,.56)+keyColour*min(.13,open*strength*.018);
+ rgb=mix(rgb,scatter,fog);
+ #endif
  if(showVolume>.5)rgb=air*3.25;
  gl_FragColor=vec4(rgb,1.);
  #include <tonemapping_fragment>
+ #ifdef RIDGE_WALK
+ if(grade>0. && showVolume<.5){
+   vec3 uvw=sqrt(clamp(gl_FragColor.rgb,0.,1.))*(31./32.)+(.5/32.);
+   vec3 colour=texture(film,uvw).rgb;
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,colour*colour,grade);
+ }
+ #endif
  #include <colorspace_fragment>
 }`
-export function makeAtmosphere(renderer, scene, camera, light, quality) {
+export function makeAtmosphere(renderer, scene, camera, light, quality, walk = false) {
   const supported =
     renderer.extensions.has('EXT_color_buffer_float') &&
     renderer.capabilities.maxSamples >= 4 &&
@@ -144,7 +185,17 @@ export function makeAtmosphere(renderer, scene, camera, light, quality) {
     clipPlanes: { value: new T.Vector2(camera.near, camera.far) },
     sceneZ: { value: depthTex },
   }
+  const lut = walk && supported ? gameVibrance() : null
+  const defines = lut ? { RIDGE_WALK: 1 } : {}
+  const { x, z, width, depth, skew } = basin
+  const worldToMist = new T.Matrix4().set(
+    1 / width, 0, skew / width, -x / width,
+    0, 1 / 4.1, 0, -0.29 / 4.1,
+    0, 0, 1 / depth, -z / depth,
+    0, 0, 0, 1,
+  )
   const rayMat = new T.ShaderMaterial({
+    defines,
     vertexShader,
     fragmentShader: volumePass,
     depthWrite: false,
@@ -152,6 +203,7 @@ export function makeAtmosphere(renderer, scene, camera, light, quality) {
     toneMapped: false,
     uniforms: {
       ...common,
+      worldToMist: { value: worldToMist },
       clipToEye: { value: camera.projectionMatrixInverse },
       viewToWorld: { value: camera.matrixWorld },
       heroVP: { value: light.sun.shadow.matrix },
@@ -163,12 +215,16 @@ export function makeAtmosphere(renderer, scene, camera, light, quality) {
     },
   })
   const outMat = new T.ShaderMaterial({
+    defines,
     vertexShader,
     fragmentShader: outputPass,
     depthWrite: false,
     depthTest: false,
     uniforms: {
       ...common,
+      film: { value: lut },
+      grade: { value: 0 },
+      mist: { value: 0 },
       sceneColour: { value: colour.texture },
       lightVolume: { value: volume.texture },
       hazeColour: { value: scene.fog.color },
@@ -215,12 +271,15 @@ export function makeAtmosphere(renderer, scene, camera, light, quality) {
         : 0
     outMat.uniforms.strength.value = light.mode.strength
     outMat.uniforms.fogDensity.value = density
+    outMat.uniforms.mist.value = light.mode.mist
+    outMat.uniforms.grade.value = settings.grade ?? 0
     outMat.uniforms.showVolume.value = +(settings.debug === 'air')
     quad.material = outMat
     renderer.setRenderTarget(null)
     renderer.render(present, eye)
   }
   function dispose() {
+    lut?.dispose()
     triangle.dispose()
     for (const o of [outMat, rayMat, colour, volume]) o.dispose()
   }

@@ -14,12 +14,24 @@ const assets={maps:{},atlas:stand[3].maps.leaf,birch:stand[0].maps.leaf,beech:st
 const results=[]
 for(const quality of (mode?[mode]:['high','balanced'])){
  const library=residentLibrary(stand,assets,quality)
- for(const name of ['edge','bank','grove']){
+ for(const name of ['walk','edge','bank','grove']){
   const layout=layoutFor(name);seatTrees(layout,stand)
   const solid=standCollision(layout,stand)
   const range=createRange({layout,stand,library,quality,assets})
   const camera=new T.PerspectiveCamera()
   const guide=trails({layout,range,solid})
+  if(name==='walk'){
+    const {positions,length}=guide.walk
+    const heights=positions.map(p=>p.y)
+    assert.ok(length>35 && length<55,'The four trees should fit a short walking tour')
+    assert.ok(Math.max(...heights)-Math.min(...heights)>4,'Ridge above the hollow')
+    for(let i=0;i<positions.length;i++){
+      const p=positions[i], prior=positions[i-1]
+      const eye=p.y-layout.surface(p.x,p.z)
+      assert.ok(eye>1.45 && eye<1.78,'Walking camera stays above the rendered ground')
+      if(prior)assert.ok(Math.abs(p.y-prior.y)<0.6*p.distanceTo(prior)+.001,'No abrupt vertical step')
+    }
+  }
   const {view}=range
   let eligible=0,peak=0,worst=0,blocked=0,misses=[]
   const settings={range:true,woodland:true,motion:true,site:true,foliage:true}

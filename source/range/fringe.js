@@ -302,12 +302,12 @@ function storage(tiles, type) {
 const segments = 6,
   stride = 6,
   rowSize = (segments + 1) * stride
-function climate(values, x, z) {
+function climate(values, x, z, relief) {
   for (let j = 0, k = 0; j <= segments; j++)
     for (let i = 0; i <= segments; i++) {
       const X = x - half + (i * width) / segments,
         Z = z - half + (j * width) / segments
-      const f = habitat(X, Z)
+      const f = habitat(X, Z, relief)
       const patch =
         sin(X * 2.15 + 0.45 * Z) + 0.64 * cos(X * 1.76 - Z * 2.82) + 0.7 * sin(X * 0.48 + 0.73 * Z)
       const tangle =
@@ -341,7 +341,7 @@ function scatter(layout, tiles, fields) {
   ])
   for (const t of tiles) {
     const { x, z, boost, rates, counts } = t
-    climate(values, x, z)
+    climate(values, x, z, layout.relief)
     const near = obstacles.filter((o) => abs(o[0] - x) < half + 2.6 && abs(o[1] - z) < half + 2.6)
     const rng = random(Math.imul(t.i + 97, 25165843) ^ Math.imul(t.j + 23, 6211))
     let low = Infinity,

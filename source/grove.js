@@ -4,31 +4,48 @@ import {walker} from './walk.js'
 import {cartography} from './range/map.js'
 import {names,stops,keys} from './range/trail.js'
 import {decorate,icon} from './symbols.js'
-import {sites} from './world/layout.js'
 const $=id=>document.getElementById(id)
 const text=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t}
 const q=new URLSearchParams(location.search)
 const scene=$('scene')
-const option=(id,key,defaultValue)=>{
- const v=q.get(key)
- $(id).value=[...$(id).options].some(o=>o.value===v)?v:defaultValue
- return $(id).value
+const pressed=(el,val)=>el.setAttribute('aria-pressed',String(!!val))
+const choice={}
+function select(id,value){
+  choice[id]=value
+  for(const key of $(id).querySelectorAll('button'))pressed(key,key.value===value)
+}
+function option(id,param,fallback){
+  const value=q.get(param)
+  const known=[...$(id).querySelectorAll('button')].some(key=>key.value===value)
+  select(id,known?value:fallback)
+}
+function remember(param,value){
+  const url=new URL(location.href)
+  url.searchParams.set(param,value)
+  history.replaceState(null,'',url)
 }
 decorate()
-const locationID=option('location','site','edge'),quality=option('quality','q','specimen')
+option('quality','q','specimen')
+const quality=choice.quality
+const grade=q.has('grade')?T.MathUtils.clamp(Number(q.get('grade'))||0,0,1):1
+const weather=q.get('weather')!=='0'
 const fullDetail=quality==='specimen'
 if(fullDetail){
   text('rootsLabel','Old oak roots')
-  $('field').innerHTML='<b>B</b> Ultra'
+  text('field','B · Ultra')
   $('field').title='Single-tree detail near you · Q'
 } else $('fullLabel').hidden=$('fullCount').hidden=true
 const hand=$('hand')
 hand.checked=q.get('hand')!=='0'
-hand.onchange=()=>$('radar').classList.toggle('held',hand.checked)
-hand.onchange()
+$('device').classList.toggle('held',hand.checked)
+hand.onchange=()=>{
+  $('device').classList.toggle('held',hand.checked)
+  remember('hand',+hand.checked)
+}
 option('light','light','morning')
 option('cap','cap','60')
 option('pace','speed','1.86')
+if(q.has('strength') && Number.isFinite(Number(q.get('strength')))) $('strength').value=q.get('strength')
 function progress(message,n){
  text('message',message)
  $('progress').style.width=n*100+'%'
@@ -48,9 +65,10 @@ scene.addEventListener('webglcontextlost',event=>{
 })
 $('retry').onclick=()=>location.reload()
 function boot(stage){
- const {world,camera,renderer,state,budget}=stage
- const {range,solid,guide,layout}=world
- const feet=walker(stage), map=cartography(stage,choose)
+ const {camera,state,budget}=stage, feet=walker(stage)
+ const world=stage.world, {range,solid,guide,layout}=world
+ const map=cartography(stage,choose)
+ const sections=[...document.querySelectorAll('[data-panel]')]
  const list=[...document.querySelectorAll('[data-tree]')],views=[...document.querySelectorAll('[data-shot]')]
  const mark=new T.Group()
  for(let i=0;i<range.view.maximum;i++){
@@ -60,15 +78,14 @@ function boot(stage){
  }
  mark.visible=false
  stage.scene.add(mark)
- const options=['light','automatic','site','motion','grass','atmosphere','focus','scan','strength','markers']
- const pressed=(el,val)=>el.setAttribute('aria-pressed',String(!!val))
+ const options=['automatic','site','motion','grass','atmosphere','focus','scan','markers']
  const strength=()=>+$('strength').value
  // At 5 m/s per unit the forest and the instrument sample the same gusts.
  // Pausing wind freezes the foliage without snapping it back to its rest pose.
  const breezeStrength=()=>Math.min(1.5,strength()*(1+.19*Math.sin(clock*1.168)+.08*Math.sin(clock*2.7)))
  const updateMap=()=>map.update(free?-1:id,wind?5*breezeStrength():0)
  let id=-1,original=q.get('a')==='1',shot='stand',path=guide.walk,step=0,running=false,held=false,
- wind=q.get('wind')==='1',clock=0, split=false, actors=[], mouse=null, busy=true, alert, frame=0,last=0,
+ wind=q.get('wind')==='1' && strength()>0,clock=0, split=false, actors=[], mouse=null, busy=true, alert, frame=0,last=0,
  next=0, reports=0, count=0,since=0,fps=0,free=false,seek=false
  stage.onBeforeRender(highlight)
  const spend=()=>budget.state
@@ -77,35 +94,34 @@ function boot(stage){
     pressed($('field'),!original&&!split)
     pressed($('split'),split)
     pressed($('wind'),wind&&!split)
-    $('windState').innerHTML=icon(wind&&!split?'pause':'play')
-    $('lightIcon').innerHTML=icon(({soft:'cloud',amber:'sunset'})[$('light').value]||'sun')
+    $('wind').title=wind?'Pause wind · Space':'Start wind · Space'
+    $('strength').setAttribute('aria-valuetext',(strength()*5).toFixed(1)+' m/s before gusts')
     for(const b of list)pressed(b,b.dataset.tree===(id<0?'tour':keys[layout.trees[id].type]))
     for(const b of views)pressed(b,shot===b.dataset.shot&&!running&&!free&&!held)
     $('views').hidden=id<0
     $('progressBar').hidden=$('remain').hidden=id>=0
     const action=running?'Pause':held?'Resume':id<0?'Play tour':'Walk through'
-    $('route').innerHTML='<i>'+icon(running?'pause':'play')+'</i>'+action
+    $('route').innerHTML='<i>'+icon(running?'pause':'play')+'</i>'
+    $('route').setAttribute('aria-label',action)
     pressed($('route'),running)
     $('route').title=action+' · P'
     $('inspect').setAttribute('aria-expanded',String(!$('options').hidden))
-    $('help').setAttribute('aria-expanded',String(!$('keys').hidden))
     $('focus').disabled=!$('atmosphere').checked
     $('legend').textContent=original?'Only the central oak keeps full detail in A. Switch to B for moving detail.':
     fullDetail?'Each ring fills as you approach. Ultra uses the single-tree mesh, including its roots. Amber marks branch contact.':
     'Solid trunks stay in place at every distance. The radar rings mark the trees with extra detail.'
-    $('chrome').classList.toggle('drawer',!$('keys').hidden||!$('options').hidden)
  }
  function configure(useA=original){
    // Comparison A preserves the old oak, camera and environment. The 431
    // trees switch between batched rendering and local player detail.
-   stage.configure({range:!useA,light:$('light').value,site:$('site').checked,
+   stage.configure({range:!useA,weather,grade,light:choice.light,site:$('site').checked,
     motion:$('motion').checked,grass:$('grass').checked,atmosphere:$('atmosphere').checked,
     focus:$('focus').checked,scan:+$('scan').value,wind:strength(),
-    automatic:$('automatic').checked,fps:+$('cap').value})
+    automatic:$('automatic').checked,fps:+choice.cap})
  }
  function refresh(time,live){
    if(!live||split){count=since=fps=0}
-   else{
+   else if(time>0){
      if(!since)since=time
      else count++
      if(time-since>540){fps=Math.round(count*1000/(time-since));count=0;since=time}
@@ -116,7 +132,7 @@ function boot(stage){
    text('hz',split?'Split':live?(fps?fps+' fps':'Live'):held?'Paused':'Idle')
    text('remain',step.toFixed(0)+' / '+path.length.toFixed(0)+' m')
    $('progressBar').value=step/path.length
-   if(!$('options').hidden){
+   if(!$('options').hidden&&!$('render').hidden){
      const n=range.view.active.reduce((n,a)=>n+Number(a.held),0)
      text('pixels',state.width+' × '+state.height)
      text('residents',original?'Off':n>spend().limit?'1 + overlap':n+' of '+spend().limit+(range.state.residents>n?' + fade':''))
@@ -203,14 +219,16 @@ function boot(stage){
  function advance(time){
     frame=0
     if(document.hidden||broken||busy||split||$('map').open)return
-    const interval=1000/+$('cap').value
+    const interval=1000/+choice.cap
     if(time<next-1.08){frame=requestAnimationFrame(advance);return}
     if(!last||time-next>1.3*interval)next=time
     next+=interval
     const dt=last?Math.max(0,Math.min(.075,(time-last)/1000)):interval/1000
     last=time
     if(running){
-      at(step+dt*+$('pace').value)
+      // Show the first pose throughout the cover fade. Start measuring
+      // steps only once the player can see the full trail.
+      if($('load').hidden)at(step+dt*+choice.pace)
       if(step>=path.length){running=false;held=false;buttons()}
     }else if(free)actors=feet.move(dt)
     if(wind)clock+=dt
@@ -240,7 +258,7 @@ function boot(stage){
  }
  function compare(){
    if(split){leaveSplit();return}
-   stop();feet.stop()
+   dismiss();stop();feet.stop()
    const ref=$('reference')
    ref.width=scene.width;ref.height=scene.height
    mark.visible=false
@@ -252,7 +270,7 @@ function boot(stage){
    $('seam').value=50
    $('wipe').style.setProperty('--split','50%')
    buttons();refresh(0,false)
-   hint('Drag to compare. Choose A or B to resume.')
+   hint('Drag to compare. Press V to resume.')
  }
  function mode(a){
     original=a
@@ -261,26 +279,43 @@ function boot(stage){
  function breeze(){
     leaveSplit()
     wind=!wind
-    if(wind&&strength()===0){$('strength').value=.56;configure()}
+    if(wind&&strength()===0)$('strength').value=.56
+    stage.settings.wind=strength()
+    remember('wind',+wind)
+    remember('strength',strength())
     buttons();updateMap();wake()
  }
- function drawer(name){
+ function dismiss(){
+    $('options').hidden=true
+    $('inspect').setAttribute('aria-expanded','false')
+ }
+ function drawer(name,toggle=true){
     $('chrome').hidden=false
-    const panel=$(name)
-    const opening=panel.hidden
-    $('keys').hidden=$('options').hidden=true
-    panel.hidden=!opening
-    if(opening)panel.scrollTop=0
+    const panel=$('options')
+    if(toggle&&!panel.hidden&&!$(name).hidden){dismiss();return}
+    panel.hidden=false
+    for(const tab of sections){
+       const show=tab.dataset.panel===name
+       pressed(tab,show)
+       $(tab.dataset.panel).hidden=!show
+    }
+    panel.scrollTop=0
     buttons();refresh(0,!!frame)
  }
  function openMap(){
     if($('map').open){$('map').close();return}
     $('chrome').hidden=false
-    $('keys').hidden=$('options').hidden=true
+    dismiss()
     buttons()
     stop();feet.stop()
     map.open(free?-1:id)
  }
+ // Return focus after a pointer action so Space and the arrow keys
+ // keep controlling the walk. Keyboard users keep their current control.
+ $('chrome').addEventListener('click',e=>{
+   if(e.detail && e.target.closest('button') && !$('map').open && !busy)scene.focus({preventScroll:true})
+ })
+ $('strength').addEventListener('pointerup',()=>scene.focus({preventScroll:true}))
  $('map').onclose=()=>{scene.focus();wake()}
  $('mapToggle').onclick=$('radar').onclick=openMap
  $('map').onclick=e=>{if(e.target===$('map')){
@@ -288,8 +323,9 @@ function boot(stage){
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('map').close()
  }}
  $('reset').onclick=()=>choose(id,shot)
- $('help').onclick=$('keyclose').onclick=()=>drawer('keys')
- $('inspect').onclick=$('close').onclick=()=>drawer('options')
+ for(const tab of sections)tab.onclick=()=>drawer(tab.dataset.panel,false)
+ $('inspect').onclick=()=>$('options').hidden?drawer('explore'):dismiss()
+ $('close').onclick=()=>{dismiss();scene.focus()}
  $('route').onclick=play
  $('wind').onclick=breeze
  $('studio').onclick=()=>mode(true)
@@ -313,12 +349,25 @@ function boot(stage){
    const handler=()=>{
      leaveSplit()
      if(key==='markers'&&$('markers').checked)original=false
-     configure();buttons();if(key==='strength')updateMap();wake()
+     configure();buttons();wake()
    }
    if($(key).type==='range')$(key).oninput=handler
    else $(key).onchange=handler
  }
- $('cap').onchange=()=>{stop();configure();wake()}
+ // Adjusting the fader starts the breeze immediately, even from a paused frame.
+ $('strength').oninput=()=>{
+   leaveSplit()
+   wind=strength()>0
+   stage.settings.wind=strength()
+   pressed($('wind'),wind)
+   $('wind').title=wind?'Pause wind · Space':'Start wind · Space'
+   $('strength').setAttribute('aria-valuetext',(strength()*5).toFixed(1)+' m/s before gusts')
+   updateMap();wake()
+ }
+ $('strength').onchange=()=>{
+   remember('strength',strength())
+   remember('wind',+wind)
+ }
  $('all').onclick=()=>{
    for(const key of ['automatic','site','motion','grass'])$(key).checked=true
    $('markers').checked=false
@@ -326,13 +375,31 @@ function boot(stage){
  }
  function reload(){
    const link=new URL(location.href)
-   link.search=new URLSearchParams({site:$('location').value,q:$('quality').value,light:$('light').value,
-     cap:$('cap').value,target:id<0?'tour':keys[layout.trees[id].type],view:shot,wind:+wind,a:+original,speed:$('pace').value})
+   link.search=new URLSearchParams({q:choice.quality,light:choice.light,
+     cap:choice.cap,target:id<0?'tour':keys[layout.trees[id].type],view:shot,wind:+wind,
+     a:+original,speed:choice.pace,strength:strength()})
    if(!hand.checked)link.searchParams.set('hand','0')
+   if(!weather)link.searchParams.set('weather','0')
+   if(grade!==1)link.searchParams.set('grade',grade)
    if(id>=0)link.searchParams.set('tree',id)
+   else if(running||held)link.searchParams.set('at',(step/path.length).toFixed(5))
+   if(running)link.searchParams.set('play','1')
+   if(q.has('qa'))link.searchParams.set('qa','')
    location.replace(link)
  }
- $('quality').onchange=$('location').onchange=reload
+ for(const key of ['light','quality','cap','pace']){
+   for(const button of $(key).querySelectorAll('button')){
+     button.onclick=()=>{
+       if(busy||button.value===choice[key])return
+       select(key,button.value)
+       if(key==='quality'){reload();return}
+       if(key==='light')leaveSplit()
+       if(key==='cap')stop()
+       remember(key==='pace'?'speed':key,button.value)
+       if(key!=='pace'){configure();buttons();wake()}
+     }
+   }
+ }
  window.addEventListener('keydown',e=>{
    if(busy || e.ctrlKey || e.metaKey || e.altKey)return
    const code=e.code
@@ -342,21 +409,21 @@ function boot(stage){
    }
    if(code==='Escape'){
      $('chrome').hidden=false
-     if(!$('keys').hidden)drawer('keys')
-     else if(!$('options').hidden)drawer('options')
+     if(!$('options').hidden)dismiss()
      else if(split)leaveSplit()
      else if(running)play()
      scene.focus();updateMap()
      return
    }
-   if(e.target.matches?.('input,select')&&/Arrow|Home|End|Space/.test(code))return
+   if(e.target.matches?.('input')&&/Arrow|Home|End|Space/.test(code))return
+   if(code==='Space'&&e.target.matches?.('button'))return
    if(/^(Key[WASD]|Arrow(Left|Right|Down|Up)|Shift(Right|Left))$/.test(code)){
      if(split)return
      if(!code.startsWith('Shift'))cancelTour()
      feet.keys.add(code);e.preventDefault();wake();return
    }
    if(e.repeat)return
-   const hot={KeyQ:()=>mode(!original),KeyI:()=>drawer('options'),Slash:()=>drawer('keys'),
+   const hot={KeyQ:()=>mode(!original),KeyI:()=>drawer('render'),Slash:()=>drawer('keys'),
     KeyM:openMap,KeyV:compare,KeyP:play,Space:breeze,KeyR:()=>choose(id,shot),KeyH:()=>{$('chrome').hidden=!$('chrome').hidden;updateMap()}}
    if(hot[code])hot[code]()
    else if(/^Digit[1-5]$/.test(code))list[Number(code.at(-1))-1].click()
@@ -366,6 +433,7 @@ function boot(stage){
  window.addEventListener('keyup',e=>feet.keys.delete(e.code))
  scene.addEventListener('pointerdown',e=>{
    if(busy||split||e.button!==0)return
+   dismiss()
    scene.setPointerCapture(e.pointerId)
    scene.focus()
    mouse=[e.clientX,e.clientY]
@@ -395,7 +463,7 @@ function boot(stage){
  if(!stage.air.supported){
     for(const el of [$('focus'),$('atmosphere')]){el.disabled=true;el.checked=false}
  }
- text('standName',sites[locationID].label)
+ text('standName',layout.site.label)
  text('seed',layout.trees.length+' trees')
  progress('Preparing the four species',.98)
  stage.prime()
@@ -414,10 +482,10 @@ function boot(stage){
     if(q.has('split'))compare()
     else if(q.has('map'))openMap()
     else if(q.get('play')==='1')play()
-    else if(q.has('inspect'))drawer('options')
+    else if(q.has('inspect'))drawer('render')
  }))
  if(q.has('qa'))window.study={stage,feet,guide,map,choose,at,play,advance,draw,mode,stop,wake,
     get state(){return {id,shot,clock,actors,running,held,step,length:path.length,free,split,original,fps,frame,busy}}}
 }
 if(location.protocol==='file:')error(Error('Open this folder through the included local server.'))
-else makeStage({canvas:scene,location:locationID,quality,status:progress}).then(boot).catch(error)
+else makeStage({canvas:scene,location:'walk',quality,status:progress}).then(boot).catch(error)

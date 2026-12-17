@@ -1,5 +1,7 @@
 * text=auto eol=lf
 *.bin binary
+*.mp4 binary
+*.cube -diff linguist-generated=true
 *.webp binary
 *.png binary
 *.jpg binary

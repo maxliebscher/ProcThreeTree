@@ -3,7 +3,7 @@ import { X, Z, nx, ny } from './terrain.js'
 import { trail } from './layout.js'
 const { abs, sin, cos, sqrt, min, max, hypot, pow, exp } = Math
 const smooth = T.MathUtils.smoothstep
-export function habitat(x, z) {
+export function habitat(x, z, relief) {
   const low = sin(x * 1.16 + z * 0.43) + cos(x * 1.63 - z * 0.91) * 0.63 + sin(z * 2.7 + 0.66 * x) * 0.52
   const small = sin(x * 8.34 - z * 4.58) * sin(z * 5.61 + 1.93 * x) + cos(5 * x + 3 * z) * 0.6
   const light = cos(x * 0.61 + z * 0.44 + 1.3) * sin(0.24 * x - 0.55 * z)
@@ -11,6 +11,16 @@ export function habitat(x, z) {
   const moisture = clamp(0.53 + 0.21 * low + 0.13 * small - 0.23 * light)
   const cover = clamp(0.58 + 0.235 * low + 0.19 * light + 0.22 * small)
   const mix = edge * smooth(hypot(x, z), 0.61, 1.35)
+  if (relief) {
+    const { ridge, spur, edge, hollow, weight } = relief(x, z)
+    const exposure = (0.65 * ridge + 0.74 * spur + 0.43 * edge - 0.75 * hollow) * weight
+    return {
+      mix,
+      moisture: clamp(moisture - 0.41 * exposure),
+      light: T.MathUtils.clamp(light + exposure, -1, 1),
+      cover: clamp(cover + weight * (0.24 * edge - 0.33 * hollow - 0.09 * ridge)),
+    }
+  }
   return { moisture, mix, light, cover }
 }
 function clamp(x) {
@@ -94,7 +104,7 @@ export function substrate(layout, site, maps) {
       const x = X[i],
         z = Z[j],
         d = hypot(x, z),
-        h = habitat(x, z)
+        h = habitat(x, z, layout.relief)
       p.setXYZ(k, x, ground(x, z), z)
       uv.setXY(
         k,

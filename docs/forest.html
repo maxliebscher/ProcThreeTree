@@ -5,7 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Heartwood · Forest walk · Near detail</title>
     <meta name="theme-color" content="#17221b" />
-    <link rel="icon" href="oak.svg" />
+    <meta name="description" content="Take a first-person walk through 431 trees. Move through branches, change the sky and follow the mist into the beech hollow." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Heartwood · Forest walk" />
+    <meta property="og:description" content="Explore 431 trees with a handheld compass and a Nixie wind gauge. A Three.js field study built on ProcThreeTree." />
+    <meta property="og:image" content="https://maxliebscher.github.io/ProcThreeTree/media/walk.jpg" />
+    <meta property="og:image:alt" content="A handheld forest compass beside a sunlit silver birch" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="assets/scout.svg" />
     <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="style.css" />
     <script defer src="grove.js"></script>
@@ -33,95 +40,99 @@
         />
       </div>
       <div id="chrome">
-        <header>
-          <a
-            class="brand"
-            href="tree.html"
-            target="_blank"
-            rel="noopener"
-            title="Open the specimen viewer"
-            ><img alt="" src="oak.svg" />
-            <div>
-              <h1>Forest walk</h1>
-              <p><i id="standName">Woodland edge</i><b>·</b><span id="seed">431 trees</span></p>
-            </div></a
-          >
-          <nav id="compare" class="glass buttons" aria-label="Compare woodland rendering">
-            <button id="studio" title="Batched trees and solid trunks · Q"><b>A</b> Batched</button>
-            <button id="field" aria-pressed="true" title="Close detail and branch contact · Q"><b>B</b> Adaptive</button>
-            <span class="rule"></span>
-            <button id="split" title="Freeze and drag the comparison · V">
-              <i data-icon="split"></i><span>Split</span>
-            </button>
-          </nav>
-          <div class="weather glass">
-            <label
-              ><i data-icon="trees"></i
-              ><select id="location" aria-label="Habitat">
-                <option value="edge">Woodland edge</option>
-                <option value="grove">Sheltered grove</option>
-                <option value="bank">Hillside</option></select
-              ><i data-icon="down"></i></label
-            ><span class="rule"></span>
-            <label
-              ><i data-icon="sun" id="lightIcon"></i
-              ><select id="light" aria-label="Lighting">
-                <option value="morning">Morning</option>
-                <option value="noon">Daylight</option>
-                <option value="soft">Overcast</option>
-                <option value="amber">Sunset</option></select
-              ><i data-icon="down"></i
-            ></label>
+        <div id="device" aria-label="Handheld map and weather controls" role="group">
+          <button id="radar" aria-label="Open the tree map" aria-describedby="nearest liveCount airspeed" aria-haspopup="dialog" aria-controls="map" title="Open map · M">
+            <canvas id="scope" width="316" height="316" aria-hidden="true"></canvas>
+            <span class="meter-glass" aria-hidden="true"></span>
+            <span class="sr" id="nearest"></span>
+            <span class="sr" id="liveCount"></span>
+          </button>
+          <button id="wind" aria-label="Wind" aria-describedby="airspeed" title="Start or pause wind · Space"><i data-icon="wind"></i></button>
+          <span class="tube" id="units" aria-hidden="true"></span>
+          <span class="tube" id="tenths" aria-hidden="true"></span>
+          <span class="sr" id="airspeed"></span>
+          <input id="strength" type="range" min="0" max="1.5" step=".01" value=".56" aria-label="Wind strength" />
+          <div id="light" role="group" aria-label="Sky">
+            <button value="morning" aria-label="Morning" title="Morning"><i data-icon="dawn"></i></button>
+            <button value="noon" aria-label="Daylight" title="Daylight"><i data-icon="sun"></i></button>
+            <button value="soft" aria-label="Overcast" title="Overcast"><i data-icon="cloud"></i></button>
+            <button value="amber" aria-label="Sunset" title="Sunset"><i data-icon="dusk"></i></button>
           </div>
-        </header>
-        <aside class="glass" id="options" aria-label="Inspector" hidden>
-          <div class="title">
-            <h2>Inspector</h2>
-            <button class="square" id="close" aria-label="Close inspector"><i data-icon="close"></i></button>
+        </div>
+
+        <div id="hint" role="status" hidden></div>
+        <div id="right" class="glass" role="group" aria-label="Forest controls">
+          <button id="route" title="Play tour · P" aria-label="Play tour"><i data-icon="play"></i></button>
+          <button id="inspect" title="Controls · I" aria-controls="options" aria-expanded="false" aria-label="Controls"><i data-icon="sliders"></i></button>
+        </div>
+        <aside class="glass" id="options" aria-label="Forest controls" hidden>
+          <div class="drawer-head">
+            <div role="group" aria-label="Panel" id="panels">
+              <button data-panel="explore" aria-controls="explore">Explore</button>
+              <button data-panel="render" aria-controls="render">Settings</button>
+              <button data-panel="keys" id="help" aria-controls="keys">Keys</button>
+            </div>
+            <button class="square" id="close" aria-label="Close controls"><i data-icon="close"></i></button>
           </div>
-          <section>
-            <div class="row heading">Near the player <button id="all">Reset</button></div>
-            <label class="row" title="Reduce the number of nearby trees when the GPU is busy"><i data-icon="layers"></i> Adaptive budget <input type="checkbox" id="automatic" checked /></label>
-            <label class="row"><i data-icon="contact"></i> Branch &amp; grass contact <input id="motion" type="checkbox" checked /></label>
-            <label class="row"><i data-icon="roots"></i> <span id="rootsLabel">Surface roots</span> <input id="site" type="checkbox" checked /></label>
-            <label class="row"><i data-icon="tree"></i> Highlight active trees <input type="checkbox" id="markers" /></label>
-            <p id="legend">Trunks stay solid in both views. The detailed meshes and flexible branches follow you in B.</p>
-          </section>
-          <section>
-            <div class="heading">Light and weather</div>
-            <label class="row" title="Simulated wind · 0 to 7.5 m/s. Press Space to start or pause."
-              >Wind strength <input id="strength" type="range" min="0" max="1.5" step=".01" value=".56"
-            /></label>
-            <label class="row"
-              >Old oak bark <input id="scan" type="range" min="0" max="1" step=".01" value=".74"
-            /></label>
-            <label class="row" title="Depth of field for close camera views"
-              >Close-up focus <input id="focus" type="checkbox" checked
-            /></label>
-            <div class="pairs">
-              <label class="row">Light shafts <input id="atmosphere" type="checkbox" checked /></label>
-              <label class="row">Grass <input id="grass" type="checkbox" checked /></label>
+          <section id="explore">
+            <div class="row"><div><h2 id="standName">Ridge and grove</h2><p id="seed"></p></div>
+              <button id="mapToggle" title="Open map · M"><i data-icon="map"></i>Map</button>
+            </div>
+            <h3>Route</h3>
+            <nav id="tabs" class="choices" aria-label="Tour or tree">
+              <button data-tree="tour" title="Four species · 1">Tour</button>
+              <button data-tree="birch" title="Silver birch · 2">Birch</button>
+              <button data-tree="beech" title="European beech · 3">Beech</button>
+              <button data-tree="spruce" title="Norway spruce · 4">Spruce</button>
+              <button data-tree="oak" title="English oak · 5">Oak</button>
+            </nav>
+            <div class="row controls">
+              <div id="pace" class="choices" role="group" aria-label="Walking speed">
+                <button value="1.86">Walk</button>
+                <button value="5.5">Sprint</button>
+              </div>
+              <output id="remain">0 m</output>
+              <button class="square" id="reset" title="Return to the beginning · R" aria-label="Reset"><i data-icon="reset"></i></button>
+            </div>
+            <input id="progressBar" type="range" min="0" max="1" step=".001" value="0" aria-label="Tour progress" />
+            <div id="views" class="choices" role="group" aria-label="View" hidden>
+              <button data-shot="stand">Tree</button>
+              <button data-shot="shoot">Branch</button>
+              <button data-shot="roots">Roots</button>
+            </div>
+            <h3>Compare</h3>
+            <div id="compare" class="choices" role="group" aria-label="Compare woodland rendering">
+              <button id="studio" title="Batched trees and solid trunks · Q">A · Batched</button>
+              <button id="field" title="Extra detail and branch contact · Q">B · Adaptive</button>
+              <button id="split" title="Drag to compare · V"><i data-icon="split"></i> Split</button>
+            </div>
+            <p id="legend"></p>
+            <div class="links">
+              <a href="tree.html" target="_blank" rel="noopener">Specimen viewer <i data-icon="open"></i></a>
+              <a href="notes.html" target="_blank" rel="noopener">Field notes <i data-icon="open"></i></a>
             </div>
           </section>
-          <section>
-            <div class="heading">Rendering</div>
-            <label class="row"
-              >Detail
-              <select id="quality">
-                <option value="specimen">Ultra · single tree</option>
-                <option value="ultra">Forest Ultra</option>
-                <option value="high">High · up to 1080p</option>
-                <option value="balanced">Balanced · up to 900p</option>
-              </select></label
-            >
-            <label class="row"
-              >Frame limit
-              <select id="cap">
-                <option>60</option>
-                <option>30</option>
-              </select></label
-            >
+          <section id="render" hidden>
+            <div class="row"><h3>Detail</h3><span><i id="pip"></i><span id="hz">Idle</span></span></div>
+            <div id="quality" class="choices" role="group" aria-label="Detail">
+              <button value="specimen" title="Ultra · Single-tree meshes">Ultra</button>
+              <button value="ultra" title="Forest Ultra · Lighter meshes">Forest</button>
+              <button value="high" title="High · Up to 1080p">High</button>
+              <button value="balanced" title="Balanced · Up to 900p">Balanced</button>
+            </div>
+            <div class="row controls"><span>Frame limit</span>
+              <div id="cap" class="choices" role="group" aria-label="Frame limit"><button value="30">30</button><button value="60">60</button></div>
+            </div>
             <label class="row">Handheld map <input id="hand" type="checkbox" checked /></label>
+            <label class="row">Adaptive budget <input type="checkbox" id="automatic" checked /></label>
+            <div class="row groupTitle"><h3>Near the player</h3><button id="all">Reset</button></div>
+            <label class="row">Branch &amp; grass contact <input id="motion" type="checkbox" checked /></label>
+            <label class="row"><span id="rootsLabel">Surface roots</span> <input id="site" type="checkbox" checked /></label>
+            <label class="row">Highlight active trees <input type="checkbox" id="markers" /></label>
+            <label class="row">Old oak bark <input id="scan" type="range" min="0" max="1" step=".01" value=".74" /></label>
+            <label class="row">Close-up focus <input id="focus" type="checkbox" checked /></label>
+            <label class="row">Light shafts <input id="atmosphere" type="checkbox" checked /></label>
+            <label class="row">Grass <input id="grass" type="checkbox" checked /></label>
             <div id="stats">
               <span>Viewport</span><span id="pixels"></span>
               <span>Near trees</span><span id="residents"></span>
@@ -132,78 +143,26 @@
               <span>Solid trunk segments</span><span id="solids"></span>
             </div>
           </section>
-          <a class="row" id="notes" href="notes.html" target="_blank" rel="noopener"
-            >Field notes &amp; credits <i data-icon="open"></i
-          ></a>
-        </aside>
-        <div id="hint" role="status" hidden></div>
-        <div id="dock">
-          <div id="presets" class="glass buttons">
-            <button id="route" title="Play the selected route · P"><i data-icon="play"></i>Play tour</button>
-            <div id="views" class="buttons">
-              <button data-shot="stand">Tree</button>
-              <button data-shot="shoot">Branch</button>
-              <button data-shot="roots">Roots</button>
-            </div>
-            <input id="progressBar" type="range" min="0" max="1" step=".001" value="0" aria-label="Tour progress" />
-            <output id="remain">0 m</output>
-            <span class="rule"></span>
-            <select id="pace" aria-label="Walking speed"><option value="1.86">Walk</option><option value="5.5">Sprint</option></select>
-            <button class="square" id="reset" title="Return to the beginning · R" aria-label="Reset"><i data-icon="reset"></i></button>
-          </div>
-          <nav class="glass buttons" id="tabs" aria-label="Go to a tree">
-            <button data-tree="tour" title="Walk past four species · 1"><i data-icon="contact"></i>Tour</button>
-            <span class="rule"></span>
-            <button data-tree="birch" title="Silver birch · 2"><i data-icon="birch"></i>Birch</button>
-            <button data-tree="beech" title="European beech · 3"><i data-icon="leaf"></i>Beech</button>
-            <button data-tree="spruce" title="Norway spruce · 4"><i data-icon="spruce"></i>Spruce</button>
-            <button data-tree="oak" title="English oak · 5"><i data-icon="oak"></i>Oak</button>
-          </nav>
-        </div>
-        <button id="radar" aria-label="Open the tree map" aria-describedby="nearest liveCount airspeed" aria-haspopup="dialog" aria-controls="map" title="Choose any tree · M">
-          <canvas id="scope" width="316" height="316" aria-hidden="true"></canvas>
-          <span class="meter-glass" aria-hidden="true"></span>
-          <span class="tube" id="units" aria-hidden="true"></span>
-          <span class="tube" id="tenths" aria-hidden="true"></span>
-          <span class="sr" id="nearest">Nearest tree</span>
-          <span class="sr" id="liveCount"></span>
-          <span class="sr" id="airspeed"></span>
-        </button>
-        <div id="left" class="glass buttons">
-          <button id="mapToggle" title="Open the tree map · M"><i data-icon="map"></i>Map</button>
-          <span class="rule"></span>
-          <button id="wind" title="Play or pause the breeze · Space">
-            <i data-icon="wind"></i>Wind<i data-icon="play" id="windState"></i>
-          </button>
-          <span class="rule"></span>
-          <button class="square" id="help" aria-label="Controls" title="Controls · ?">
-            <i data-icon="help"></i>
-          </button>
-        </div>
-        <div id="right" class="glass buttons">
-          <button id="inspect" aria-controls="options" aria-expanded="false" title="Inspector · I">
-            <span id="pip"></span><span id="hz">Idle</span><span class="rule"></span
-            ><i data-icon="sliders"></i><span>Inspect</span>
-          </button>
-          <span class="rule"></span><a class="square" id="info" href="notes.html" target="_blank" rel="noopener" title="Field notes and credits" aria-label="Open field notes"><i data-icon="open"></i></a>
-        </div>
-        <aside id="keys" class="glass" hidden>
-          <div class="title">
+          <section id="keys" hidden>
             <h2>Explore on foot</h2>
-            <button id="keyclose" class="square" title="Close controls"><i data-icon="close"></i></button>
-          </div>
-          <p>Drag to look around. Scroll to step closer or back. Choose a species or click any tree on the map. Walk into a low branch to see it bend. The orange tubes show simulated wind speed in m/s. Press Space to start or pause the breeze.</p>
-          <div class="shortcuts">
-            <span>Walk / move faster</span><span><kbd>WASD</kbd> <kbd>Shift</kbd></span>
-            <span>Switch A / B</span><kbd>Q</kbd><span>Freeze &amp; split</span><kbd>V</kbd>
-            <span>Tour or species</span><kbd>1 – 5</kbd> <span>Wind</span><kbd>Space</kbd
-            ><span>Play or pause a route</span><kbd>P</kbd> <span>Inspector / map</span
-            ><span><kbd>I</kbd> <kbd>M</kbd></span
-            ><span>Hide tools / restore</span><span><kbd>H</kbd> <kbd>Esc</kbd></span>
-          </div>
+            <p>Drag to look around. Scroll to step closer or back. Click the compass to visit a tree. Walk into a low branch to see it bend.</p>
+            <p>The orange tubes show simulated wind speed in m/s. Slide to change the breeze. The four large keys change the sky. Follow the trail from the ridge through the clearing into the grove.</p>
+            <div class="shortcuts">
+              <span>Move / run</span><span><kbd>WASD</kbd> <kbd>Shift</kbd></span>
+              <span>Tour or species</span><kbd>1 – 5</kbd>
+              <span>Play or pause</span><kbd>P</kbd>
+              <span>Restart route</span><kbd>R</kbd>
+              <span>Wind on or off</span><kbd>Space</kbd>
+              <span>Open map</span><kbd>M</kbd>
+              <span>Switch A / B</span><kbd>Q</kbd>
+              <span>Freeze and split</span><kbd>V</kbd>
+              <span>Settings</span><kbd>I</kbd>
+              <span>Hide tools / restore</span><span><kbd>H</kbd> <kbd>Esc</kbd></span>
+            </div>
+          </section>
         </aside>
         <dialog id="map">
-         <div class="atlasTitle"><div><p class="heading" id="area">Woodland edge</p><h2>Choose a tree</h2></div>
+         <div class="atlasTitle"><div><p class="heading" id="area">Ridge and grove</p><h2>Choose a tree</h2></div>
            <button class="square" id="mapClose" aria-label="Close map"><i data-icon="close"></i></button>
          </div>
          <canvas id="plan" width="912" height="1000" role="img" aria-label="Woodland map with individual trees"></canvas>
@@ -213,7 +172,7 @@
       </div>
     </main>
     <div id="load" role="status">
-      <img src="oak.svg" alt="" />
+      <img class="scout-icon" src="assets/scout.svg" alt="" />
       <h2>Forest walk</h2>
       <p class="latin">Birch, beech, spruce and oak</p>
       <div id="bar"><div id="progress"></div></div>

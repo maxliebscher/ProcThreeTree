@@ -75,11 +75,13 @@ export function cartography(stage,onJump){
  const {layout,range,guide}=world
  const plan=$('plan'),scope=$('scope'),panel=$('map')
  const g=plan.getContext('2d'),d=scope.getContext('2d'),look=new Vector3()
- const wrap=$('radar'),tubes=[$('units'),$('tenths')]
+ const wrap=$('device'),tubes=[$('units'),$('tenths')]
  let displayed=-1,phase=0,px=0,pz=0,lifted=false
  function sway(x,z){
    const distance=Math.hypot(x-px,z-pz)
    px=x;pz=z
+   // Hold the current pose under the pointer, even while the player walks.
+   if(wrap.matches(':hover,:focus-within'))return
    // Ignore teleports. Only real steps move the already composited instrument.
    if(wrap.classList.contains('held')&&distance>.002&&distance<1.6){
      phase=(phase+distance*3.85)%tau
@@ -205,7 +207,7 @@ export function cartography(stage,onJump){
    const active=range.group.visible?count:'Batched trees'
    if($('liveCount').textContent!==active)$('liveCount').textContent=active
    const title=name+' · '+active+' · Open map (M)'
-   if(wrap.title!==title)wrap.title=title
+   if($('radar').title!==title)$('radar').title=title
  }
  return {update,open,jump}
 }
