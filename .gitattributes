@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.bin binary
+*.webp binary
+*.png binary
+*.jpg binary
+*.woff2 binary
+*.hdr binary
+docs/grove.js linguist-generated=true
+docs/grow.js linguist-generated=true
+docs/viewer.js linguist-generated=true

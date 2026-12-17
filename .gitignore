@@ -1,0 +1,5 @@
+node_modules/
+source/qa/*
+!source/qa/README.txt
+*.log
+.DS_Store

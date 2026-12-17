@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Heartwood · Field notes</title>
+    <link rel="icon" href="oak.svg" />
+    <link rel="stylesheet" href="heartwood.css" />
+    <style>
+      body,
+      html {
+        height: auto;
+        overflow: auto;
+      }
+      body {
+        background: #121c18;
+        color: #c5d1c9;
+        font-size: 15px;
+        line-height: 1.72;
+      }
+      main {
+        max-width: 835px;
+        margin: auto;
+        padding: 45px 28px 68px;
+      }
+      h1,
+      h2,
+      strong {
+        color: #f4f3e8;
+      }
+      h1 {
+        font-size: clamp(34px, 6vw, 57px);
+        font-weight: 550;
+        letter-spacing: -0.06em;
+        line-height: 1.05;
+        margin: 44px 0 17px;
+      }
+      h2 {
+        font-weight: 530;
+        letter-spacing: -0.035em;
+        font-size: 25px;
+        margin: 36px 0 8px;
+      }
+      p {
+        margin: 0 0 13px;
+      }
+      a {
+        color: var(--mint);
+        text-decoration: underline;
+        text-underline-offset: 0.21em;
+        text-decoration-color: #c5edb872;
+      }
+      a:hover {
+        color: white;
+      }
+      nav {
+        justify-content: space-between;
+        font-size: 13px;
+        border-bottom: 1px solid var(--stroke);
+        padding: 0 0 22px;
+      }
+      nav a {
+        text-decoration: none;
+      }
+      nav a:first-child {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      nav img {
+        width: 26px;
+      }
+      kbd {
+        border: 1px solid #c7e4c04a;
+        background: #223629;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 0.95em;
+      }
+      section {
+        margin-top: 33px;
+        padding-top: 1px;
+        border-top: 1px solid var(--stroke);
+      }
+      .links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 11px 22px;
+        font-size: 14px;
+      }
+      .faint {
+        color: #a7b9ac;
+        font-size: 13px;
+      }
+      code {
+        color: #e5efde;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="tree.html"><img alt="" src="oak.svg" /> Specimen viewer</a
+        ><a href="forest.html?q=specimen">Walk in the forest ↗</a>
+      </nav>
+      <h1>Reading the tree</h1>
+      <p>
+        Start with the <a href="tree.html?species=maple&seed=261&view=stem">maple trunk</a>. Turn on Clay to see the
+        swollen base of a fork. Follow a groove as it curls around a wound. Orbit to the back and look for the
+        shoulder that carries the load.
+      </p>
+      <div class="links">
+        <a href="tree.html?species=oak&seed=334&view=wound">Oak wound</a
+        ><a href="tree.html?species=beech&seed=316&view=roots">Beech roots</a
+        ><a href="tree.html?species=birch&seed=6132&view=stem">Birch bark</a
+        ><a href="tree.html?species=spruce&seed=2203&view=leaves">Spruce needles</a>
+      </div>
+      <h2>Compare a seed</h2>
+      <p>
+        <kbd>Q</kbd> switches between the original ProcThreeTree generator and the local Ultra pass for the
+        same recipe. The specimen presets share dimensions, colour and seed across both views. A check mark
+        shows the active version. The first switch builds the other mesh. Subsequent switches reuse it until
+        you edit the tree. Manual camera angles stay fixed. A close-up preset follows its subject if the new
+        tree moves it.
+      </p>
+      <p>
+        Drag to orbit, scroll to zoom and right-drag to pan. <kbd>1</kbd> through <kbd>6</kbd> frame the tree,
+        trunk, fork, wound, roots and foliage. <kbd>C</kbd> isolates the wood in clay. <kbd>L</kbd> toggles
+        the leaves, <kbd>W</kbd> starts or stops wind, <kbd>F</kbd> toggles the focus effect,
+        <kbd>H</kbd> hides controls and <kbd>R</kbd> tries another seed.
+      </p>
+      <p>
+        Maturity affects size and weathering. Irregularity changes bends, shoulder growth and how the first
+        limbs divide the crown. Crown bias favours one side of the tree. Root spread controls how far the
+        woody runners emerge. Set it to zero to use the compact native root base. Moisture changes the live
+        bark surface. Wounds need mature wood, so young trees can have none.
+      </p>
+      <section>
+        <h2>Five growth habits</h2>
+        <p>
+          English oak, Japanese maple and European beech can carry secondary leaders on low forks. The oak has
+          long load-bearing limbs. The maple opens lower and develops a shorter central leader. The beech has
+          a smoother silver surface. Silver birch has hanging twigs and darkened basal bark. Norway spruce
+          keeps its tall central stem and tiers of sprays. A selection of low sprays combines solid needles
+          with thin individual blades between them. The rest of the crown uses textured sprays.
+        </p>
+        <p>
+          The ridges, wound pockets and root shoulders are displaced geometry. The lighting pass adds finer
+          relief, patches of vegetation and leaf transmission. Growth is a deterministic visual model. It does
+          not predict tree health or structural strength.
+        </p>
+        <h2>Take a specimen with you</h2>
+        <p>
+          <strong>Model</strong> saves a static, metre-scale GLB in its rest pose. It carries the selected
+          wood and, when visible, the foliage. Clay is an inspection mode. The export keeps the bark
+          materials. Foliage carries a packed <code>_WIND</code> attribute. Standard glTF readers get colour,
+          normals, roughness, occlusion and cutout leaves. Transmission, parallax, fine weathering, wind and
+          contact motion use live shaders and may look different in another renderer.
+        </p>
+        <p>
+          <strong>Game LODs</strong> packs four separate GLBs with embedded textures, collision capsules, a
+          level manifest, the recipe, credits and a Three.js WebGL wind adapter. There are no baked animation
+          tracks. Load one mesh per tree at a time. Keep the same origin and collision set when changing
+          levels. Preserve each material’s alpha cutoff when you import the meshes. It keeps thin leaves
+          visible as the tree gets smaller on screen.
+        </p>
+        <p>
+          <strong>Recipe</strong> saves the inputs for the local generator. Drop the JSON file on the viewer
+          or use the folder icon to grow that tree again. The native editor understands the common fields.
+          Ultra settings require the local profile. <strong>View</strong> saves a PNG of the canvas without
+          any controls.
+        </p>
+      </section>
+      <section>
+        <h2>A moving forest budget</h2>
+        <p>
+          In <a href="forest.html?q=specimen">Forest walk</a> choose Play tour or walk with WASD. The four
+          resident species are oak, beech, silver birch and Norway spruce. The maple is available in the
+          specimen viewer. Each species shares one growth template across the stand. Individual placements
+          have their own transforms, colour, ground contacts and interaction state. The upper branches lean
+          toward gaps between taller neighbours. The same offset is used by nearby meshes, distant instances
+          and the fixed shadow pass.
+        </p>
+        <p>
+          <strong>Ultra · single tree</strong> uses the specimen viewer’s branches, bark, roots, leaves and spruce needles
+          within reach. Each species has extra low branches along the path. Soil height shapes the roots and
+          the local climate changes the moss. Distant trees share three cheaper versions of the same mesh.
+        </p>
+        <p>
+          Press <kbd>Q</kbd> to compare the same view with and without nearby detail. Press <kbd>V</kbd> to drag a
+          split across a frozen frame. Open the map with <kbd>M</kbd> to visit any of the 431 trees.
+          Full rings mark trees at specimen resolution. Amber indicates contact.
+        </p>
+        <p>
+          The compass points north. The arrow shows which way you are looking. Click the dial to open
+          the map. The two Nixie tubes show simulated wind speed in metres per second. Press
+          <kbd>Space</kbd> to start or pause the breeze. The wind control scales the gusts that move
+          the grass and leaves. In the inspector, turn off <strong>Handheld map</strong> to keep
+          the instrument steady without the glove.
+        </p>
+        <p>
+          Up to four trees can use nearby detail, with room for one more during a handover.
+          If frames get expensive, the forest reduces that count and prioritises branches you can touch.
+          The inspector shows the live counts and GPU time when available. Choose Forest Ultra for the
+          previous, lighter meshes. Both settings keep the old oak in the clearing on its own growth profile.
+        </p>
+      </section>
+      <section>
+        <h2>Close-up bark</h2>
+        <p>Large plates and buttresses are part of the mesh. The live material follows the smaller cracks
+          in the height map and checks whether their edges block the sun. The same surface hit controls bark
+          colour, normals and roughness. The mesh defines the silhouette and cast shadows.</p>
+        <p>The approach draws on <a href="https://coburggraphicslab.github.io/files/Kuth25RTG.pdf">Real-Time GPU Tree Generation</a>
+          and the growth-aligned patterns in <a href="https://research.pixar.com/docs/2023.SiggraphTalks.BTG.pdf">A Procedural Approach for Stylized Bark Shading</a>.</p>
+      </section>
+      <section>
+        <h2>Source and credits</h2>
+        <p>
+          This independent demo builds on
+          <a href="https://github.com/SamG-Coder/ProcThreeTree/tree/68fe2ed88194767072116e310b6050d09053c706"
+            >ProcThreeTree by SamG-Coder and contributors</a
+          >. It includes the leaf anchor and forest contact changes from
+          <a href="https://github.com/SamG-Coder/ProcThreeTree/pull/56">#56</a> and
+          <a href="https://github.com/SamG-Coder/ProcThreeTree/pull/57">#57</a>.
+        </p>
+        <p>
+          <a href="https://patch.gg/blendi/tree-lab">Tree Lab</a> by Blendi (@blendi) ·
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The maple atlas uses
+          recoloured and repacked leaf artwork with derived roughness, normal and thickness maps. The cork
+          field drives weathering. The fork algorithm adapts Blendi’s
+          <a href="botany/LICENSE-Tree-Lab.txt">MIT-licensed code</a> to the local branch geometry.
+        </p>
+        <p class="faint">
+          The scans are from Poly Haven and ambientCG under CC0. The scenes use Three.js, Inter and
+          parts of WeedsJS. The glove pose is based on Quaternius’s Universal Animation Library 2 (CC0). See <a href="credits.txt">all notices and material sources</a>,
+          <a href="botany/Credits.md">Tree Lab credits</a> and
+          <a href="botany/LICENSE-ART.txt">the asset licence</a>.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

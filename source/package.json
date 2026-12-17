@@ -1,0 +1,29 @@
+{
+  "name": "proc-three-tree-heartwood",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node ../start.cjs",
+    "build": "node build.mjs grow && node build.mjs grove && node build.mjs viewer",
+    "atlas": "node near/bake.mjs 256 summer && node near/bake.mjs 512 summer && node near/bake.mjs 256 birch && node near/bake.mjs 256 beech && node near/bake.mjs 256 hazel && node test/bake-maple.mjs",
+    "test": "node test/budget.mjs && node test/needles.mjs && node test/repro.mjs && node test/shape.mjs --full && node test/folds.mjs --full --enforce && node test/spruce-soil.mjs && node test/window.mjs --specimen && node test/specimen-ground.mjs --every && node range/footing-test.mjs && node range/fringe-test.mjs",
+    "passages": "node test/passages.mjs near-all specimen edge,bank,grove",
+    "parity": "node test/parity.mjs",
+    "browser": "node test/editor.mjs && node test/interface.mjs screen q=specimen",
+    "exports": "node test/kit.mjs check && node test/import-test.mjs check && node test/levels.mjs check",
+    "benchmark": "node test/live.mjs near q=specimen B-sprint,A-sprint,B-walk,B-sprint,B-sprint-30 1920",
+    "test:scout": "node test/scout.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.0",
+    "gltf-validator": "2.0.0-dev.3.10"
+  }
+}
