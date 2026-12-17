@@ -1,18 +1,17 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
-import { groveBark, surfaceImages } from '../prime/bark/surface.js'
+import { groveBark, loadTexture, surfaceImages } from '../prime/bark/surface.js'
 import { treeSpecies } from './layout.js'
 import { proxyShapes } from './props.js'
 import { loadSummer } from '../near/index.js'
 
 export async function landscapeAssets(quality = 'high', tick = () => {}, init = () => {}) {
-  const loader = new T.TextureLoader(),
-    model = new GLTFLoader()
+  const model = new GLTFLoader()
   const maps = {},
     props = {}
   async function surface(key, path) {
-    const t = await loader.loadAsync(path)
+    const t = await loadTexture(path)
     maps[key] = t
     t.name = key
     if (key.endsWith('Diffuse')) t.colorSpace = T.SRGBColorSpace
@@ -34,7 +33,7 @@ export async function landscapeAssets(quality = 'high', tick = () => {}, init = 
       if (o.isMesh) meshes.push(o)
     })
     if (key === 'fern_02') {
-      const a = await loader.loadAsync('assets/fern_02/alpha.png')
+      const a = await loadTexture('assets/fern_02/alpha.png')
       a.flipY = false
       a.anisotropy = 4
       maps.fernAlpha = a

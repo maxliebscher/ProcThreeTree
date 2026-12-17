@@ -47,16 +47,17 @@ option('cap','cap','60')
 option('pace','speed','1.86')
 if(q.has('strength') && Number.isFinite(Number(q.get('strength')))) $('strength').value=q.get('strength')
 function progress(message,n){
+ if(broken)return
  text('message',message)
  $('progress').style.width=n*100+'%'
 }
 let broken=false
 function error(e){
- broken=true
  $('load').hidden=false
  $('load').classList.remove('done')
  $('retry').hidden=false
  progress(e.message||'This view could not load. Check WebGL 2 and reload.',1)
+ broken=true
  console.error(e)
 }
 scene.addEventListener('webglcontextlost',event=>{
@@ -65,6 +66,7 @@ scene.addEventListener('webglcontextlost',event=>{
 })
 $('retry').onclick=()=>location.reload()
 function boot(stage){
+ if(broken)return
  const {camera,state,budget}=stage, feet=walker(stage)
  const world=stage.world, {range,solid,guide,layout}=world
  const map=cartography(stage,choose)

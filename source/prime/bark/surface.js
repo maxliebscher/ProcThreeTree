@@ -4,11 +4,27 @@ import { installRelief, reliefControls } from './relief.js'
 
 const loader = new T.TextureLoader()
 const files = new Map()
+
+// Retry only a failed image, keeping the other textures and progress intact.
+export async function loadTexture(url) {
+  try {
+    return await loader.loadAsync(url)
+  } catch (error) {
+    if (error?.type !== 'error') throw error
+  }
+  await new Promise((resolve) => setTimeout(resolve, 400))
+  try {
+    return await loader.loadAsync(url)
+  } catch (cause) {
+    throw new Error('A forest texture could not load. Check your connection and try again.', { cause })
+  }
+}
+
 function read(url, colour = false) {
   if (!files.has(url))
     files.set(
       url,
-      loader.loadAsync(url).then((t) => {
+      loadTexture(url).then((t) => {
         t.wrapS = t.wrapT = T.RepeatWrapping
         t.anisotropy = 4
         if (colour) t.colorSpace = T.SRGBColorSpace
