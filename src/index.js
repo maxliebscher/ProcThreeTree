@@ -56,3 +56,4 @@ export {
 } from './ground.js'
 export { createGrassTile } from './grass.js'
 export { studyReference, compareStudy } from './studies/index.js'
+export { createForestModule, tagStaticTrunk } from './felden-module.js'
