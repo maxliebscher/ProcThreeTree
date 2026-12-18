@@ -3,6 +3,7 @@
   "version": "2.14.0",
   "license": "MIT",
   "type": "module",
+  "main": "./src/index.js",
   "exports": {
     ".": "./src/index.js",
     "./webgpu": "./src/webgpu.js"
@@ -42,7 +43,7 @@
     "release:pack": "node scripts/release.js"
   },
   "peerDependencies": {
-    "three": "^0.187.0"
+    "three": ">=0.185.1 <0.188.0"
   },
   "devDependencies": {
     "@comfyorg/fbx-exporter-three": "1.0.2",
