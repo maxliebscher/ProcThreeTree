@@ -43,7 +43,7 @@
     "release:pack": "node scripts/release.js"
   },
   "peerDependencies": {
-    "three": ">=0.185.1 <0.188.0"
+    "three": ">=0.185.1 <0.189.0"
   },
   "devDependencies": {
     "@comfyorg/fbx-exporter-three": "1.0.2",
