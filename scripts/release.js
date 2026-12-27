@@ -124,7 +124,7 @@ archive('TreeGen-Oak.zip', sample)
 archive('TreeGen-2D-projects.zip', spriteProjects())
 
 const npm = process.env.npm_execpath ? [process.execPath, process.env.npm_execpath] : ['npm']
-const [info] = JSON.parse(
+const packedInfo = JSON.parse(
   execFileSync(
     npm[0],
     [...npm.slice(1), 'pack', '--json', '--ignore-scripts', '--pack-destination', output],
@@ -133,6 +133,11 @@ const [info] = JSON.parse(
     },
   ),
 )
+const info = Array.isArray(packedInfo)
+  ? packedInfo[0]
+  : packedInfo.files
+    ? packedInfo
+    : Object.values(packedInfo)[0]
 if (info.filename !== name + '-' + version + '.tgz') throw Error('Unexpected package name')
 // Run outside the source package scope so that a bare import cannot resolve
 // through the working copy's package.json instead of the actual tarball.
